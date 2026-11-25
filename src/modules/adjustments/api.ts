@@ -7,5 +7,5 @@ export const adjustmentsApi = {
     api.get<Paginated<Adjustment>>(`/adjustments${warehouseId ? `?warehouseId=${warehouseId}&all=true` : '?all=true'}`),
   create: (dto: CreateAdjustmentDto) => api.post<Adjustment>('/adjustments', dto),
   transfer: (dto: TransferStockDto) => api.post<{ ok: boolean; items: number }>('/adjustments/transfer', dto),
-  remove: (id: string) => api.del<void>(`/adjustments/${id}`),
+  remove: (id: string) => api.del<{ ok: boolean; deleted: number }>(`/adjustments/${id}`),
 };

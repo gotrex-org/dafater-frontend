@@ -9,6 +9,10 @@ export const returnKeys = {
   list: (params: ReturnListParams) => ['returns', 'list', params] as const,
 };
 
+export function useReturn(uid: string | null) {
+  return useQuery({ queryKey: ['returns', 'one', uid], queryFn: () => returnsApi.get(uid!), enabled: !!uid });
+}
+
 export function useReturns(params: ReturnListParams = {}) {
   return useQuery({ queryKey: returnKeys.list(params), queryFn: () => returnsApi.list(params) });
 }

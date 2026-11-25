@@ -20,6 +20,7 @@ export function useCreateAdjustment() {
     onSuccess: (_, dto) => {
       qc.invalidateQueries({ queryKey: KEY(dto.warehouseId) });
       qc.invalidateQueries({ queryKey: warehouseKeys.stock(dto.warehouseId) });
+      qc.invalidateQueries({ queryKey: ['products'] });
     },
   });
 }
@@ -36,13 +37,17 @@ export function useTransferStock() {
   });
 }
 
-export function useDeleteAdjustment(warehouseId: string) {
+// الحذف ممكن يشيل سطر التحويل في المخزن التاني كمان، فبنحدّث كل المخازن وحركات
+// الأصناف — مش المخزن المفتوح بس، وإلا الشاشات التانية كانت بتفضل عارضة التسوية.
+// وبنحدّث حتى لو فشل (مثلاً اتحذفت من قبل) عشان السجل يرجع للحقيقة.
+export function useDeleteAdjustment() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => adjustmentsApi.remove(id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: KEY(warehouseId) });
-      qc.invalidateQueries({ queryKey: warehouseKeys.stock(warehouseId) });
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['adjustments'] });
+      qc.invalidateQueries({ queryKey: warehouseKeys.all });
+      qc.invalidateQueries({ queryKey: ['products'] });
     },
   });
 }

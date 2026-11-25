@@ -55,6 +55,10 @@ export interface LedgerRow {
   partyName?: string | null;
   invoiceUid?: string | null;
   dealUid?: string | null;
+  /** المرتجع اللي الحركة عليه (سطر المرتجع أو الاسترداد النقدي بتاعه) */
+  returnUid?: string | null;
+  /** سطر المرتجع نفسه — بيظهر «فاتورة مرتجع» بأصنافه */
+  isReturnDoc?: boolean;
   manifestDate?: string | null;
   manifestNo?: string | null;
   manifestArrived?: boolean;

@@ -10,6 +10,7 @@ import { useAuth } from '@/lib/auth';
 import { useSectionActive } from '@/lib/windowed';
 import { InvoiceDetailById } from '../../invoices/components/InvoiceDetail';
 import { DealDetailById } from '../../deals/components/DealsView';
+import { ReturnDetailById } from '../../returns/components/ReturnsView';
 import { useUpdateTransaction, useDeleteTransaction } from '../../transactions/hooks';
 import { useParties, useParty, usePartyLedger, useDeleteParty } from '../hooks';
 import { useDeleteWithRelated } from '@/lib/deleteWithRelated';
@@ -230,6 +231,7 @@ function LedgerDetail({ party, onBack }: { party: Party; onBack: () => void }) {
   const deleteTxn = useDeleteTransaction();
   const [invoiceUid, setInvoiceUid] = useState<string | null>(null);
   const [dealUid, setDealUid] = useState<string | null>(null);
+  const [returnUid, setReturnUid] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const sheetRef = useRef<HTMLDivElement>(null);
   const sectionActive = useSectionActive();
@@ -251,7 +253,7 @@ function LedgerDetail({ party, onBack }: { party: Party; onBack: () => void }) {
   }, [sectionActive]);
 
   useEffect(() => {
-    if (invoiceUid || dealUid || !data || !sheetRef.current) return;
+    if (invoiceUid || dealUid || returnUid || !data || !sheetRef.current) return;
     const sheet = sheetRef.current;
     let target: Element | null = null;
     let block: ScrollLogicalPosition = 'center';
@@ -268,10 +270,11 @@ function LedgerDetail({ party, onBack }: { party: Party; onBack: () => void }) {
     const el = target;
     const raf = requestAnimationFrame(() => el.scrollIntoView({ block }));
     return () => cancelAnimationFrame(raf);
-  }, [invoiceUid, dealUid, data]);
+  }, [invoiceUid, dealUid, returnUid, data]);
 
   if (invoiceUid) return <InvoiceDetailById uid={invoiceUid} onBack={() => setInvoiceUid(null)} />;
   if (dealUid) return <DealDetailById uid={dealUid} onBack={() => setDealUid(null)} />;
+  if (returnUid) return <ReturnDetailById uid={returnUid} onBack={() => setReturnUid(null)} />;
 
   const toggle = (id: string) => setExpanded((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
@@ -301,10 +304,10 @@ function LedgerDetail({ party, onBack }: { party: Party; onBack: () => void }) {
 
   const filteredRows = (data?.rows ?? []).filter((r) => {
     if (!matchesSearch(r)) return false;
-    if (kind === 'invoices') return !!(r.invoiceUid || r.dealUid);
-    if (kind === 'collect') return !r.invoiceUid && !r.dealUid;
+    if (kind === 'invoices') return !!(r.invoiceUid || r.dealUid || r.isReturnDoc);
+    if (kind === 'collect') return !r.invoiceUid && !r.dealUid && !r.isReturnDoc;
     if (kind === 'commission') return (r.credit ?? 0) > 0;
-    if (kind === 'withdraw') return (r.debit ?? 0) > 0 && !r.invoiceUid && !r.dealUid;
+    if (kind === 'withdraw') return (r.debit ?? 0) > 0 && !r.invoiceUid && !r.dealUid && !r.isReturnDoc;
     return true;
   });
   // الباك بيرجّع الأحدث فوق (مرتّب date+createdAt تنازلي) — نعكسها لترتيب زمني صح
@@ -437,11 +440,14 @@ function LedgerDetail({ party, onBack }: { party: Party; onBack: () => void }) {
                         }}
                         onClick={() => {
                           setLastOpenedId(r.id);
-                          if (r.invoiceUid || r.dealUid) scrollToRow.current = r.id;
+                          if (r.invoiceUid || r.dealUid || r.returnUid) scrollToRow.current = r.id;
                           // سطر بنود الشحن بيفتح بنوده بس، مش الفاتورة كلها بأصنافها.
                           if (isChargesRow(r) && lines.length) { toggle(r.id); return; }
                           if (r.invoiceUid) { setInvoiceUid(r.invoiceUid); return; }
                           if (r.dealUid) { setDealUid(r.dealUid); return; }
+                          // المرتجع واسترداده بيفتحوا فاتورة المرتجع — تعديل الحركة من هنا
+                          // كان هيفصل مبلغها عن المرتجع نفسه.
+                          if (r.returnUid) { setReturnUid(r.returnUid); return; }
                           setSel(r);
                           setSelEditing(false);
                           setEditDate(r.date.slice(0, 10));
@@ -461,7 +467,7 @@ function LedgerDetail({ party, onBack }: { party: Party; onBack: () => void }) {
                             </span>
                           ) : fmtDate(r.date)}
                         </td>
-                        <td className="lg-type">{r.type}</td>
+                        <td className="lg-type">{r.isReturnDoc ? `فاتورة ${r.type}` : r.type}</td>
                         <td className="lg-note" style={{ color: 'var(--ink)', fontWeight: 600 }}>
                           {data.linkedParty && r.partyRole && (
                             <span className="pill" style={{ fontSize: 10, marginInlineEnd: 4, opacity: 0.75 }}>
@@ -469,7 +475,7 @@ function LedgerDetail({ party, onBack }: { party: Party; onBack: () => void }) {
                             </span>
                           )}
                           {lines.length
-                            ? <button className="btn btn-ghost btn-sm" onClick={(e) => { e.stopPropagation(); toggle(r.id); }}>{open ? '▾' : '▸'} {r.note || 'تفاصيل الفاتورة'}</button>
+                            ? <button className="btn btn-ghost btn-sm" onClick={(e) => { e.stopPropagation(); toggle(r.id); }}>{open ? '▾' : '▸'} {r.note || (r.isReturnDoc ? 'تفاصيل المرتجع' : 'تفاصيل الفاتورة')}</button>
                             : r.note}
                         </td>
                         <td className="num deb lg-deb" data-l="مدين">{r.debit ? (fxMode ? fxCell(r.debit, { ...r, usdUnpriced: 0 }) : money(r.debit, cur)) : ''}</td>

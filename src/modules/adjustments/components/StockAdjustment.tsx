@@ -5,6 +5,7 @@ import { QTY, fmtDate, todayISO } from '@/lib/format';
 import { Field, Combobox, DataTable, withAdded, type Column } from '@/components/common';
 import { NewProductModal } from '../../products/components/NewProductModal';
 import { useAuth } from '@/lib/auth';
+import { normalizeAr } from '@/lib/arabicSearch';
 import { useWarehouseStock } from '../../warehouses/hooks';
 import { useAdjustments, useCreateAdjustment, useDeleteAdjustment } from '../hooks';
 import type { Adjustment } from '../dtos';
@@ -16,7 +17,10 @@ export function StockAdjustment({ warehouseId }: { warehouseId: string }) {
   const { data: stockRows = [] } = useWarehouseStock(warehouseId);
   const { data: adjData, isLoading } = useAdjustments(warehouseId);
   const createAdj = useCreateAdjustment();
-  const deleteAdj = useDeleteAdjustment(warehouseId);
+  const deleteAdj = useDeleteAdjustment();
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [listErr, setListErr] = useState('');
+  const [adjSearch, setAdjSearch] = useState('');
 
   const [productId, setProductId] = useState('');
   const [mode, setMode] = useState<'actual' | 'delta'>('actual');
@@ -50,7 +54,26 @@ export function StockAdjustment({ warehouseId }: { warehouseId: string }) {
     );
   };
 
-  const adjustments = adjData?.data ?? [];
+  const allAdjustments = adjData?.data ?? [];
+  // فلتر السجل: بالصنف أو البيان أو التاريخ — السجل بيعرض كل التسويات من غير صفحات.
+  const qn = normalizeAr(adjSearch.trim());
+  const adjustments = qn
+    ? allAdjustments.filter((r) => normalizeAr([r.product.name, r.note ?? '', fmtDate(r.date), r.date.slice(0, 10)].join(' ')).includes(qn))
+    : allAdjustments;
+  const isTransfer = (r: Adjustment) => /^تحويل (من|إلى) /.test(r.note ?? '');
+
+  const removeAdj = (r: Adjustment) => {
+    const msg = isTransfer(r)
+      ? `حذف التحويل؟ سيتم حذفه من المخزنين معاً (${r.product.name} ${QTY(Math.abs(r.qty))}).`
+      : `حذف تسوية ${r.product.name} (${r.qty > 0 ? '+' : ''}${QTY(r.qty)})؟`;
+    if (!window.confirm(msg)) return;
+    setListErr('');
+    setDeletingId(r.uid);
+    deleteAdj.mutate(r.uid, {
+      onError: (e: any) => setListErr(e?.message || 'تعذّر حذف التسوية'),
+      onSettled: () => setDeletingId(null),
+    });
+  };
 
   const cols: Column<Adjustment>[] = [
     { header: 'التاريخ', cell: (r) => fmtDate(r.date), className: 'muted' },
@@ -71,12 +94,9 @@ export function StockAdjustment({ warehouseId }: { warehouseId: string }) {
         <button
           className="btn btn-danger btn-sm"
           style={{ fontSize: 11, padding: '2px 8px' }}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (!window.confirm('حذف التسوية؟')) return;
-            deleteAdj.mutate(r.uid);
-          }}
-        >حذف</button>
+          disabled={deletingId === r.uid}
+          onClick={(e) => { e.stopPropagation(); removeAdj(r); }}
+        >{deletingId === r.uid ? '...' : 'حذف'}</button>
       ) : null,
     },
   ];
@@ -183,7 +203,20 @@ export function StockAdjustment({ warehouseId }: { warehouseId: string }) {
 
       {/* History */}
       <div style={{ marginTop: 16 }}>
-        <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>سجل التسويات</div>
+        <div className="toolbar" style={{ marginBottom: 8 }}>
+          <div style={{ fontWeight: 700, fontSize: 13 }}>سجل التسويات</div>
+          <div style={{ flex: 1 }} />
+          <input
+            value={adjSearch}
+            onChange={(e) => setAdjSearch(e.target.value)}
+            placeholder="فلتر: صنف، بيان، تاريخ…"
+            style={{ minWidth: 200, padding: '6px 10px', border: '1.5px solid var(--line)', borderRadius: 10, fontSize: 13 }}
+          />
+          <span className="muted" style={{ fontSize: 12, fontWeight: 700 }}>
+            {qn ? `${adjustments.length} من ${allAdjustments.length}` : `${allAdjustments.length} تسوية`}
+          </span>
+        </div>
+        {listErr && <div className="err-text" style={{ marginBottom: 8 }}>{listErr}</div>}
         <DataTable
           columns={cols}
           rows={adjustments}

@@ -6,8 +6,8 @@ import { useTableState } from '@/lib/useTableState';
 import { useAuth } from '@/lib/auth';
 import { useWindows } from '@/lib/windows';
 import { confirmCascadeDelete } from '@/lib/cascadeDelete';
-import { PageTitle, DataTable, SearchInput, type Column } from '@/components/common';
-import { useReturns, useDeleteReturn } from '../hooks';
+import { PageTitle, DataTable, SearchInput, Spinner, type Column } from '@/components/common';
+import { useReturns, useReturn, useDeleteReturn } from '../hooks';
 import type { ReturnDoc } from '../dtos';
 import { ReturnEditor } from './ReturnEditor';
 
@@ -59,7 +59,14 @@ export function ReturnsView() {
   );
 }
 
-function ReturnDetail({ ret, onBack }: { ret: ReturnDoc; onBack: () => void }) {
+// فاتورة المرتجع من كشف الحساب: بتتفتح بالـ uid وترجع للكشف.
+export function ReturnDetailById({ uid, onBack }: { uid: string; onBack: () => void }) {
+  const { data, isLoading } = useReturn(uid);
+  if (isLoading || !data) return <Spinner />;
+  return <ReturnDetail ret={data} onBack={onBack} backLabel="→ رجوع لكشف الحساب" />;
+}
+
+function ReturnDetail({ ret, onBack, backLabel = '→ رجوع للمرتجعات' }: { ret: ReturnDoc; onBack: () => void; backLabel?: string }) {
   const { can } = useAuth();
   const deleteReturn = useDeleteReturn();
   const t = total(ret);
@@ -73,7 +80,7 @@ function ReturnDetail({ ret, onBack }: { ret: ReturnDoc; onBack: () => void }) {
   return (
     <>
       <div className="toolbar no-print">
-        <button className="btn btn-ghost btn-sm" onClick={onBack}>→ رجوع للمرتجعات</button>
+        <button className="btn btn-ghost btn-sm" onClick={onBack}>{backLabel}</button>
         {can('invoices.delete') && <button className="btn btn-danger btn-sm" onClick={handleDelete} disabled={deleteReturn.isPending}>حذف</button>}
         <button className="btn btn-primary btn-sm sp" onClick={() => window.print()}>🖨 طباعة</button>
       </div>
