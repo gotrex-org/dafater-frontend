@@ -132,6 +132,11 @@ export interface CapitalTotals {
   needsRate: number;
   /** فواتير فيها صنف بدون سعر — كلها خارج الإجماليات حتى تُسعَّر */
   needsPricing: number;
+  /** نصيب الفواتير ونصيب العربيات — الإجمالي share مجموعهم */
+  invoiceShare: number;
+  truckShare: number;
+  trucks: number;
+  trucksNotComputed: number;
 }
 
 /** إجماليات التصفية الثابتة. `null` في التصفية برأس المال. */
@@ -159,6 +164,7 @@ export interface SettlementOverview {
   fixed: FixedItem[] | null;
   supplierAccount: SupplierAccount | null;
   vehicles: Vehicle[];
+  trucks: Truck[];
 }
 
 export interface PriceListItem {
@@ -405,4 +411,83 @@ export interface PaymentInput {
   note?: string;
   /** التصفية الثابتة: الخزنة اللي السحب خارج منها (إجبارية هناك) */
   treasuryId?: string;
+}
+
+/** عربية (فاتورة شراء) في التصفية برأس المال — صف الجدول. */
+export interface Truck {
+  id: string;
+  invoiceNo: string;
+  date: string;
+  supplierName: string;
+  currency: string;
+  vehicleNo: string | null;
+  vehicleLabel: string | null;
+  manifestNo: string | null;
+  note: string | null;
+  /** تمن بضاعة العربية بالجنيه */
+  capital: number;
+  /** رأس ماله وقت شراء العربية */
+  ownCapital: number;
+  percent: number;
+  qty: number;
+  soldQty: number;
+  leftQty: number;
+  /** null = العربية غير محسوبة (دولار غير مسعّر، أو فاتورة وهمية) */
+  profit: number | null;
+  share: number | null;
+  computable: boolean;
+  priceDiffs: { productName: string; prevPrice: number; unitPrice: number; prevInvoiceNo: string | null }[];
+  warnings: string[];
+  salesCount: number;
+}
+
+export interface TruckProduct {
+  productId: string;
+  productName: string;
+  unit: string | null;
+  qty: number;
+  unitPrice: number | null;
+  capital: number | null;
+  sold: number;
+  left: number;
+  prevPrice: number | null;
+  prevInvoiceNo: string | null;
+}
+
+export interface TruckSale {
+  invoiceId: string;
+  invoiceNo: string;
+  date: string;
+  clientName: string;
+  productName: string;
+  qty: number;
+  salePrice: number | null;
+  unitPrice: number | null;
+  revenue: number | null;
+  cost: number | null;
+  opExpense: number;
+  profit: number | null;
+  splitNote: string | null;
+  countedElsewhere: boolean;
+}
+
+export interface TruckDetail extends Omit<Truck, 'salesCount'> {
+  products: TruckProduct[];
+  sales: TruckSale[];
+  saleShares: { invoiceId: string; invoiceNo: string; date: string; profit: number; share: number }[];
+}
+
+/** فاتورة شراء للاختيار كعربية. القيمة بعملة الفاتورة. */
+export interface TruckCandidate {
+  id: string;
+  invoiceNo: string;
+  date: string;
+  supplierName: string;
+  currency: string;
+  vehicleNo: string | null;
+  vehicleLabel: string | null;
+  manifestNo: string | null;
+  qty: number;
+  value: number;
+  selected: boolean;
 }

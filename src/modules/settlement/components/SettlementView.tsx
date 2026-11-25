@@ -14,11 +14,12 @@ import { SettlementSettings } from './SettlementSettings';
 import { NameSelector, methodLabel } from './NameSelector';
 import { FixedPanel, FixedPicker } from './FixedPanel';
 import { StatementPanel } from './StatementPanel';
+import { TruckDetailModal, TruckPicker, TrucksTable } from './TrucksPanel';
 
 /** البار الأعلى: ثلاث تابات فقط. */
 type Tab = 'settlement' | 'statement' | 'settings';
 /** أقسام تاب «التصفية» نفسها. */
-type Sub = 'invoices' | 'pick' | 'prices' | 'supplier';
+type Sub = 'invoices' | 'pick' | 'trucks' | 'pickTrucks' | 'prices' | 'supplier';
 
 const LAST_KEY = 'dafater-settlement-name';
 
@@ -34,6 +35,7 @@ export function SettlementView() {
   const [tab, setTab] = useState<Tab>('settlement');
   const [sub, setSub] = useState<Sub>('invoices');
   const [openVehicle, setOpenVehicle] = useState<string | null>(null);
+  const [openTruck, setOpenTruck] = useState<string | null>(null);
 
   // أول اسم، أو الاسم المختار في المرة السابقة
   useEffect(() => {
@@ -49,6 +51,7 @@ export function SettlementView() {
   const choose = (id: string) => {
     setPicked(id);
     setOpenVehicle(null);
+    setOpenTruck(null);
     setSub('invoices');
     try { localStorage.setItem(LAST_KEY, id); } catch { /* ignore */ }
   };
@@ -73,6 +76,9 @@ export function SettlementView() {
     // التصفية الثابتة: صاحب الاسم يختار الأصناف بنفسه وتنتظر موافقة المالك
     ...(isFixed ? [{ value: 'pick' as Sub, label: 'اختيار الأصناف' }]
       : isAdmin ? [{ value: 'pick' as Sub, label: 'اختيار الفواتير' }] : []),
+    // برأس المال: عربية (فاتورة شراء) بتطلع على كذا فاتورة بيع
+    ...(!isFixed ? [{ value: 'trucks' as Sub, label: 'العربيات' }] : []),
+    ...(!isFixed && isAdmin ? [{ value: 'pickTrucks' as Sub, label: 'اختيار العربيات' }] : []),
     ...(hasSupplier && !isFixed ? [{ value: 'prices' as Sub, label: 'قوائم أسعار المورد' }] : []),
     ...(hasSupplier && isAdmin ? [{ value: 'supplier' as Sub, label: 'الإيداعات والرصيد' }] : []),
   ];
@@ -191,8 +197,23 @@ export function SettlementView() {
                     value={EGP(data.totals?.share ?? 0)}
                     variant={(data.totals?.share ?? 0) < 0 ? 'debit' : 'accent'}
                   />
-                  <StatCard label="عدد الفواتير" value={QTY(data.totals?.vehicles ?? 0)} variant="blue" />
+                  <StatCard
+                    label={(data.totals?.trucks ?? 0) > 0 ? 'الفواتير والعربيات' : 'عدد الفواتير'}
+                    value={(data.totals?.trucks ?? 0) > 0
+                      ? `${QTY(data.totals?.vehicles ?? 0)} فاتورة · ${QTY(data.totals?.trucks ?? 0)} عربية`
+                      : QTY(data.totals?.vehicles ?? 0)}
+                    variant="blue"
+                  />
                 </StatsGrid>
+              )}
+
+              {!isFixed && (data.totals?.trucksNotComputed ?? 0) > 0 && (
+                <div className="card" style={{ padding: 10, marginTop: 10, borderColor: 'var(--debit)' }}>
+                  <span style={{ fontSize: 12, color: 'var(--debit)', fontWeight: 700 }}>
+                    تنبيه: {data.totals?.trucksNotComputed} عربية غير محسوبة وغير داخلة في الإجمالي. افتحها من
+                    «العربيات» لمعرفة السبب.
+                  </span>
+                </div>
               )}
 
               {!isFixed && (data.totals?.needsPricing ?? 0) > 0 && (
@@ -250,6 +271,10 @@ export function SettlementView() {
               {sub === 'pick' && (isAdmin || isFixed) && (isFixed
                 ? <FixedPicker key={partner.id} partner={partner} />
                 : <VehiclePicker key={partner.id} partner={partner} />)}
+              {sub === 'trucks' && !isFixed && (
+                <TrucksTable trucks={data.trucks ?? []} partner={partner} onOpen={setOpenTruck} />
+              )}
+              {sub === 'pickTrucks' && !isFixed && isAdmin && <TruckPicker key={partner.id} partner={partner} />}
               {sub === 'prices' && hasSupplier && !isFixed && (
                 <PriceListsPanel key={partner.id} partner={partner} />
               )}
@@ -270,6 +295,9 @@ export function SettlementView() {
           id={openVehicle}
           onClose={() => setOpenVehicle(null)}
         />
+      )}
+      {openTruck && picked && partner && (
+        <TruckDetailModal partner={partner} id={openTruck} onClose={() => setOpenTruck(null)} />
       )}
     </>
   );

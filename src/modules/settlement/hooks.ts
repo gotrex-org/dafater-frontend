@@ -297,3 +297,37 @@ export function useDeletePosting(partnerId: string) {
     onSuccess: () => invalidateAll(qc),
   });
 }
+
+// ------------------- العربيات (فواتير شراء، برأس المال) -------------------
+
+export function useTruckCandidates(partnerId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: [KEY, 'truck-candidates', partnerId],
+    queryFn: () => settlementApi.truckCandidates(partnerId!),
+    enabled: !!partnerId && enabled,
+  });
+}
+
+export function useTruck(partnerId: string | null, id: string | null) {
+  return useQuery({
+    queryKey: [KEY, 'truck', partnerId, id],
+    queryFn: () => settlementApi.truck(partnerId!, id!),
+    enabled: !!partnerId && !!id,
+  });
+}
+
+export function useAddTrucks(partnerId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (invoiceIds: string[]) => settlementApi.addTrucks(partnerId, invoiceIds),
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+export function useRemoveTruck(partnerId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => settlementApi.removeTruck(partnerId, id),
+    onSuccess: () => invalidateAll(qc),
+  });
+}

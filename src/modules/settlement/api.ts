@@ -2,7 +2,7 @@ import { api } from '@/lib/api';
 import type {
   CapitalMovementInput, CapitalState, CreatePriceListDto, FixedItem, ItemRef, ItemSearchInvoice, Partner, PostingDetail, PartnerUpsertDto,
   PaymentInput, PaymentsState, PriceList, SettlementOverview, SettlementReport, Statement, SupplierProduct,
-  UpdatePriceListDto, UpdateVehicleDto, Vehicle, VehicleDetail,
+  UpdatePriceListDto, UpdateVehicleDto, Vehicle, VehicleDetail, TruckCandidate, TruckDetail,
 } from './dtos';
 
 const BASE = '/settlement';
@@ -68,4 +68,10 @@ export const settlementApi = {
     api.patch<VehicleDetail>(`${BASE}/${p}/vehicles/${id}`, dto),
   setItemWeek: (p: string, invoiceId: string, productId: string, priceListId: string | null) =>
     api.put(`${BASE}/${p}/vehicles/${invoiceId}/week`, { productId, priceListId }),
+
+  // العربيات (فواتير شراء): البضاعة بتطلع على كذا فاتورة بيع
+  truckCandidates: (p: string) => api.get<TruckCandidate[]>(`${BASE}/${p}/trucks/candidates`),
+  truck: (p: string, id: string) => api.get<TruckDetail>(`${BASE}/${p}/trucks/${id}`),
+  addTrucks: (p: string, invoiceIds: string[]) => api.post(`${BASE}/${p}/trucks`, { invoiceIds }),
+  removeTruck: (p: string, id: string) => api.del<void>(`${BASE}/${p}/trucks/${id}`),
 };
