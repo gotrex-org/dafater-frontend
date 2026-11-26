@@ -1,11 +1,12 @@
+// الـ API بيرجّع الـ uid في `id` (UidSerializerInterceptor) — مفيش حقل `uid` في الريسبونس.
+// كان مكتوب `uid` هنا، فالحذف كان بيبعت /adjustments/undefined.
 export interface Adjustment {
   id: string;
-  uid: string;
   date: string;
   qty: number;
   note?: string | null;
-  product: { uid: string; name: string };
-  warehouse: { uid: string; name: string };
+  product: { id: string; name: string };
+  warehouse: { id: string; name: string };
 }
 
 export interface CreateAdjustmentDto {

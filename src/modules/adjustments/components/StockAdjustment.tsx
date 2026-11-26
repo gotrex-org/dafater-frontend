@@ -68,8 +68,8 @@ export function StockAdjustment({ warehouseId }: { warehouseId: string }) {
       : `حذف تسوية ${r.product.name} (${r.qty > 0 ? '+' : ''}${QTY(r.qty)})؟`;
     if (!window.confirm(msg)) return;
     setListErr('');
-    setDeletingId(r.uid);
-    deleteAdj.mutate(r.uid, {
+    setDeletingId(r.id);
+    deleteAdj.mutate(r.id, {
       onError: (e: any) => setListErr(e?.message || 'تعذّر حذف التسوية'),
       onSettled: () => setDeletingId(null),
     });
@@ -94,9 +94,9 @@ export function StockAdjustment({ warehouseId }: { warehouseId: string }) {
         <button
           className="btn btn-danger btn-sm"
           style={{ fontSize: 11, padding: '2px 8px' }}
-          disabled={deletingId === r.uid}
+          disabled={deletingId === r.id}
           onClick={(e) => { e.stopPropagation(); removeAdj(r); }}
-        >{deletingId === r.uid ? '...' : 'حذف'}</button>
+        >{deletingId === r.id ? '...' : 'حذف'}</button>
       ) : null,
     },
   ];
@@ -220,7 +220,7 @@ export function StockAdjustment({ warehouseId }: { warehouseId: string }) {
         <DataTable
           columns={cols}
           rows={adjustments}
-          rowKey={(r) => r.uid}
+          rowKey={(r) => r.id}
           loading={isLoading}
           emptyText="لا توجد تسويات لهذا المخزن"
         />
