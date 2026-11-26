@@ -30,6 +30,10 @@ function invalidateLinked(qc: ReturnType<typeof useQueryClient>) {
   // رحلة السائق بتتربط بفاتورة الكشف تلقائياً من الـ API
   qc.invalidateQueries({ queryKey: ['driver-trips'] });
   qc.invalidateQueries({ queryKey: ['deals'] });
+  // تغيير العميل بينقل العطلة وفرق الوزن ومصاريف العربية لحساب العميل الجديد
+  qc.invalidateQueries({ queryKey: ['parties'] });
+  qc.invalidateQueries({ queryKey: ['transactions'] });
+  qc.invalidateQueries({ queryKey: ['dashboard'] });
 }
 
 export function useCreateManifest() {

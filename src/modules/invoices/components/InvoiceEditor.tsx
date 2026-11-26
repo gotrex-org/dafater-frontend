@@ -739,6 +739,21 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
           {disc > 0 ? <>الإجمالي: {money(total, cur)} · خصم: {money(disc, cur)} · <b>الصافي: {money(netTotal, cur)}</b></> : <>الإجمالي: {money(total, cur)}</>}
         </div>
         <div className="err-text" style={{ padding: '0 16px' }}>{error}</div>
+        {(() => {
+          // فاتورة شحن فقط (ناولون مثلاً) مسموحة، مع تنبيه حتى لا تُحفظ بدون أصناف بالخطأ
+          const hasGoods = lines.some((l) => l.productId && Number(l.qty) > 0);
+          const names = [...new Set(
+            charges
+              .filter((c) => c.chargeTypeId && chargeQty(c) * (Number(c.price) || 0) !== 0)
+              .map((c) => (chargeTypes ?? []).find((ct) => ct.id === c.chargeTypeId)?.name ?? 'بند شحن'),
+          )];
+          if (hasGoods || names.length === 0) return null;
+          return (
+            <div style={{ padding: '6px 16px', background: '#fff4e0', borderRadius: 8, margin: '0 16px 8px', fontWeight: 700, fontSize: 13, color: '#9a5b00' }}>
+              ⚠ الفاتورة بدون أصناف، وفيها {names.length > 1 ? 'البنود' : 'بند'} «{names.join('، ')}» فقط.
+            </div>
+          );
+        })()}
         {kind === 'SALE' && !fake && shortProducts.size > 0 && (wasPending || !isEdit) && (
           <div style={{ padding: '6px 16px', background: 'var(--debit-bg, #fdecea)', borderRadius: 8, margin: '0 16px 8px', fontWeight: 700, fontSize: 13, color: 'var(--debit)' }}>
             بعض الأصناف أكبر من الرصيد المتاح. يمكن حفظ الفاتورة معلقة، وترحيلها عند توفر الرصيد.

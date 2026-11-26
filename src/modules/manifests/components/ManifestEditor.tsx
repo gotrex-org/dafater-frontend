@@ -231,7 +231,11 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest }: Props)
                 setPartyId(id);
                 // `p` covers a client created right here, which isn't in the list yet
                 const picked = p ?? clientOptions.find((x) => x.id === id);
-                if (picked) setClientName(picked.name);
+                if (picked) {
+                  // فاتورة العميل السابق لا تخص العميل الجديد — يُلغى الربط ويُختار من فواتيره
+                  if (picked.name !== clientName) setLink('');
+                  setClientName(picked.name);
+                }
               }}
               role="CLIENT"
             />
