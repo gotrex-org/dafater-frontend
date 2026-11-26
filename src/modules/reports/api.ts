@@ -82,6 +82,34 @@ export interface ExpenseGroupRow { key: 'WAREHOUSE' | 'EXTERNAL' | 'GOODS'; labe
 export interface ExpensesByCategory { total: number; groups: ExpenseGroupRow[]; }
 export interface BusiestFor { months: { month: string; total: number; count: number }[]; peak: { month: string; total: number; count: number } | null; }
 
+// أرصدة الحسابات في تاريخ — الأطراف والخزن ووكلاء الدولار والمخزون.
+export interface BalanceAccount {
+  id: string;
+  name: string;
+  role: string;
+  roles: string[];
+  currency: 'EGP' | 'USD';
+  /** بعملة الحساب: موجب = عليه، سالب = له */
+  balance: number;
+  /** بالجنيه — null = حساب دولار بدون أي سعر صرف حتى التاريخ */
+  egp: number | null;
+  unpricedUsd: number;
+  rate: number;
+  archived: boolean;
+  linkedName: string | null;
+  holders?: { id: string; name: string; egp: number | null; balance: number }[];
+  unconvertedHolders?: boolean;
+}
+export interface AccountBalances {
+  asOf: string | null;
+  accounts: BalanceAccount[];
+  treasuries: { id: string; name: string; currency: 'EGP' | 'USD'; balance: number; egp: number | null; rate: number }[];
+  agents: { id: string; name: string; balance: number }[];
+  /** negativeItems: أصناف رصيدها سالب في المخزن (بيع قبل الشراء) — خارج القيمة */
+  inventory: { total: number; warehouses: { id: string; name: string; value: number; negativeItems: number }[] };
+  agentRate: number;
+}
+
 const range = (from?: string, to?: string) => {
   const p = new URLSearchParams();
   if (from) p.set('from', from);
@@ -103,6 +131,7 @@ export const reportsApi = {
   profitLoss: (from?: string, to?: string) => api.get<ProfitLoss>(`/reports/profit-loss${range(from, to)}`),
   warehouseExpenses: (from?: string, to?: string) => api.get<WarehouseExpenses>(`/reports/warehouse-expenses${range(from, to)}`),
   custodyBalances: () => api.get<CustodyBalances>('/reports/custody-balances'),
+  accountBalances: (asOf?: string) => api.get<AccountBalances>(`/reports/account-balances${asOf ? `?asOf=${asOf}` : ''}`),
   expensesByCategory: (from?: string, to?: string) => api.get<ExpensesByCategory>(`/reports/expenses-by-category${range(from, to)}`),
   busiestFor: (type: 'client' | 'supplier' | 'product', id: string, from?: string, to?: string) =>
     api.get<BusiestFor>(`/reports/busiest-for?type=${type}&id=${encodeURIComponent(id)}${from ? `&from=${from}` : ''}${to ? `&to=${to}` : ''}`),

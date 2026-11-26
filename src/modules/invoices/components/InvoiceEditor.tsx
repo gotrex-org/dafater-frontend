@@ -117,6 +117,15 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
   const [warehouseId, setWarehouseId] = useState(d?.warehouseId ?? invoice?.warehouse?.id ?? '');
   const { data: stock } = useWarehouseStock(warehouseId || undefined);
   const stockByProduct = new Map((stock ?? []).map((r) => [r.productId, r]));
+  // فاتورة بيع معلقة: محفوظة بدون أي تأثير لحد ما تترحّل.
+  const wasPending = !!invoice?.pending;
+  // المتاح للبيع = رصيد المخزن + كميات الفاتورة دي نفسها لو كانت مسجّلة على نفس المخزن
+  // (عند التعديل الرصيد الحالي مخصوم منه كمياتها القديمة).
+  const ownQty = new Map<string, number>();
+  if (invoice && !invoice.fake && !invoice.pending && invoice.warehouse?.id === warehouseId) {
+    for (const it of invoice.items) ownQty.set(it.productId, (ownQty.get(it.productId) ?? 0) + it.qty);
+  }
+  const availableOf = (productId: string) => (stockByProduct.get(productId)?.qty ?? 0) + (ownQty.get(productId) ?? 0);
   const { data: lastPrices, isFetched: lastPricesReady } = useLastPrices(kind);
   const lastPriceByProduct = new Map((lastPrices ?? []).map((r) => [r.productId, r]));
   // في فاتورة بيع بنعرض كمان سعر الشراء — الثابت على الصنف، وإلا آخر سعر اشترينا بيه.
@@ -229,6 +238,20 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
   const total = itemsTotal + chargesTotal;
   const disc = Math.min(Number(discount) || 0, total); // الخصم لا يتجاوز الإجمالي
   const netTotal = total - disc;
+
+  // البيع من رصيد فعلي فقط: الصنف اللي كميته (مجموع سطوره) أكبر من المتاح في مخزن الفاتورة.
+  // كمية ما زادتش عن المسجّل قبل كده على الفاتورة بتعدّي — نفس قاعدة السيرفر.
+  const needByProduct = new Map<string, number>();
+  if (kind === 'SALE' && warehouseId) {
+    for (const l of lines) {
+      const p = l.productId ? productOptions.find((x) => x.id === l.productId) : undefined;
+      if (!p || p.service || !(Number(l.qty) > 0)) continue;
+      needByProduct.set(p.id, (needByProduct.get(p.id) ?? 0) + Number(l.qty));
+    }
+  }
+  const shortProducts = new Set(
+    [...needByProduct].filter(([id, q]) => q > (ownQty.get(id) ?? 0) + 1e-9 && q > availableOf(id) + 1e-9).map(([id]) => id),
+  );
   const setLine = (i: number, patch: Partial<Line>) =>
     setLines((ls) => ls.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
 
@@ -258,8 +281,15 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
     }));
   };
 
-  const save = () => {
+  // mode: 'normal' = حفظ عادي (المعلقة بتفضل معلقة) · 'pending' = حفظ فاتورة جديدة معلقة ·
+  // 'post' = حفظ الفاتورة المعلقة وترحيلها.
+  const save = (mode: 'normal' | 'pending' | 'post' = 'normal') => {
     setError('');
+    const willBeEffective = !fake && (mode === 'post' || (mode === 'normal' && !wasPending));
+    if (kind === 'SALE' && willBeEffective && shortProducts.size > 0) {
+      const names = [...shortProducts].map((id) => productOptions.find((p) => p.id === id)?.name ?? '').join('، ');
+      return setError(`الرصيد في المخزن لا يكفي: ${names}. يمكن حفظ الفاتورة معلقة وترحيلها عند توفر الرصيد`);
+    }
     const items = lines
       .filter((l) => l.productId && Number(l.qty) > 0)
       .map((l) => ({
@@ -296,6 +326,7 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
             paid: paidNow,
             discount: fake ? undefined : disc || undefined,
             fake,
+            ...(mode === 'post' ? { pending: false } : {}),
             treasuryId: fake ? undefined : treasuryId || undefined,
             note: note || undefined,
           },
@@ -303,7 +334,7 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
         {
           onSuccess: (res) => {
             // غير المالك: التعديل اتبعت للمالك والفاتورة لسه زي ما هي
-            if (res && 'pending' in res) window.alert('تم إرسال التعديل إلى المالك. الفاتورة لا تتغير حتى يوافق عليه.');
+            if (res && !('id' in res)) window.alert('تم إرسال التعديل إلى المالك. الفاتورة لا تتغير حتى يوافق عليه.');
             onUpdated?.();
           },
           onError: (e: any) => setError(e.message),
@@ -313,10 +344,12 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
       createInvoice.mutate(
         {
           kind, no: no.trim() || undefined, date, partyId, warehouseId, fake,
+          ...(mode === 'pending' && kind === 'SALE' && !fake ? { pending: true } : {}),
           items, charges: chargesDto, paid: paidNow, discount: fake ? undefined : disc || undefined, treasuryId: fake ? undefined : treasuryId || undefined, note: note || undefined,
         },
-        // Purchase invoices never make a vehicle manifest — just close. Sales offer it.
-        { onSuccess: (inv) => { if (kind === 'SALE') setSaved(inv); else onClose(); }, onError: (e: any) => setError(e.message) },
+        // Purchase invoices never make a vehicle manifest — just close. Sales offer it,
+        // except a pending one: it has no effect until it is posted.
+        { onSuccess: (inv) => { if (kind === 'SALE' && !inv.pending) setSaved(inv); else onClose(); }, onError: (e: any) => setError(e.message) },
       );
     }
   };
@@ -414,6 +447,12 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
           </div>
         )}
 
+        {wasPending && !fake && (
+          <div style={{ padding: '6px 16px', background: '#fdf3e1', borderRadius: 8, margin: '0 16px 8px', fontWeight: 700, fontSize: 13, color: '#8a5a12' }}>
+            فاتورة معلقة: لا تؤثر على حساب العميل ولا الخزنة ولا المخزن حتى ترحيلها. الترحيل يتطلب رصيداً فعلياً في المخزن.
+          </div>
+        )}
+
         {isUSD && (
           <>
             <div style={{ padding: '6px 16px', background: 'var(--debit-bg)', borderRadius: 8, margin: '0 16px 8px', fontWeight: 700, fontSize: 13, color: 'var(--debit)' }}>
@@ -469,10 +508,11 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
                         onChange={(id) => pickProduct(i, id)}
                       />
                       {prod && !prod.service && (
-                        <div style={{ fontSize: 12, marginTop: 3, fontWeight: 700 }} className={(stockRow?.qty ?? 0) < 0 ? 'deb' : 'muted'}>
+                        <div style={{ fontSize: 12, marginTop: 3, fontWeight: 700 }} className={(stockRow?.qty ?? 0) < 0 || shortProducts.has(l.productId) ? 'deb' : 'muted'}>
                           {warehouseId
                             ? `الرصيد بالمخزن: ${QTY(stockRow?.qty ?? 0)} ${stockRow?.unit || prod.unit || ''}`
                             : 'اختر المخزن لمعرفة الرصيد'}
+                          {shortProducts.has(l.productId) && ` · الكمية أكبر من المتاح (${QTY(Math.max(availableOf(l.productId), 0))})`}
                         </div>
                       )}
                       {(() => {
@@ -699,10 +739,29 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
           {disc > 0 ? <>الإجمالي: {money(total, cur)} · خصم: {money(disc, cur)} · <b>الصافي: {money(netTotal, cur)}</b></> : <>الإجمالي: {money(total, cur)}</>}
         </div>
         <div className="err-text" style={{ padding: '0 16px' }}>{error}</div>
+        {kind === 'SALE' && !fake && shortProducts.size > 0 && (wasPending || !isEdit) && (
+          <div style={{ padding: '6px 16px', background: 'var(--debit-bg, #fdecea)', borderRadius: 8, margin: '0 16px 8px', fontWeight: 700, fontSize: 13, color: 'var(--debit)' }}>
+            بعض الأصناف أكبر من الرصيد المتاح. يمكن حفظ الفاتورة معلقة، وترحيلها عند توفر الرصيد.
+          </div>
+        )}
         <div className="toolbar" style={{ padding: 16 }}>
-          <button className="btn btn-primary" onClick={save} disabled={isPending}>
-            {isPending ? '...' : isEdit ? 'حفظ التعديلات' : 'حفظ الفاتورة'}
-          </button>
+          {wasPending ? (
+            <>
+              <button className="btn btn-primary" onClick={() => save('post')} disabled={isPending} title="تتسجل في الحساب والخزنة والمخزن. يتطلب رصيداً فعلياً في المخزن">
+                {isPending ? '...' : 'حفظ وترحيل'}
+              </button>
+              <button className="btn btn-ghost" onClick={() => save('normal')} disabled={isPending}>حفظ (تبقى معلقة)</button>
+            </>
+          ) : (
+            <button className="btn btn-primary" onClick={() => save('normal')} disabled={isPending}>
+              {isPending ? '...' : isEdit ? 'حفظ التعديلات' : 'حفظ الفاتورة'}
+            </button>
+          )}
+          {kind === 'SALE' && !isEdit && !fake && (
+            <button className="btn btn-ghost" onClick={() => save('pending')} disabled={isPending} title="تُحفظ بدون أي تأثير على الحساب أو الخزنة أو المخزن حتى ترحيلها">
+              حفظ معلقة
+            </button>
+          )}
           {onMinimize && <button className="btn btn-ghost" onClick={handleMinimize}>🗕 تصغير</button>}
           <button className="btn btn-ghost" onClick={handleClose}>إلغاء</button>
         </div>

@@ -334,6 +334,8 @@ export function EntryForm() {
     if (type === 'partyTransfer') {
       if (!forexAgentId) return setError('اختر الوكيل');
       if (!amount || Number(amount) <= 0) return setError('اكتب المبلغ');
+      // المبلغ للوكيل لازم يخرج من خزنة — من غيرها رصيد الوكيل يزيد من غير حركة مقابلة.
+      if (!treasuryId) return setError('اختر الخزنة التي يخرج منها المبلغ');
       egpInMutation.mutate(
         { agentUid: forexAgentId, dto: { date, egpAmount: Number(amount), treasuryId: treasuryId || undefined, note: note || undefined } },
         {

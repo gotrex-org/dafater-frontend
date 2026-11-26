@@ -18,6 +18,8 @@ export const invoicesApi = {
   sheet: (id: string) => api.get<InvoiceSheet>(`/invoices/${id}/sheet`),
   manifestTabs: (id: string) => api.get<ManifestTabs>(`/invoices/${id}/manifest-tabs`),
   setArchived: (id: string, archived: boolean) => api.patch<void>(`/invoices/${id}/archived`, { archived }),
+  // ترحيل فاتورة بيع معلقة — بيتطلب رصيد فعلي في مخزنها
+  post: (id: string) => api.patch<Invoice>(`/invoices/${id}/post`, {}),
   setManifestTabClosed: (uid: string, closed: boolean) =>
     api.patch<void>(`/invoices/manifest-tabs/${uid}/closed`, { closed }),
   nextNo: (partyId: string) => api.get<{ no: string }>(`/invoices/next-no?partyId=${encodeURIComponent(partyId)}`),

@@ -142,3 +142,18 @@ export function useDecideInvoiceEdit() {
     },
   });
 }
+
+/** ترحيل فاتورة معلقة — بعدها بس بتأثر على الحساب والخزنة والمخزن. */
+export function usePostInvoice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => invoicesApi.post(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: invoiceKeys.all });
+      qc.invalidateQueries({ queryKey: ['parties'] });
+      qc.invalidateQueries({ queryKey: ['treasury'] });
+      qc.invalidateQueries({ queryKey: ['warehouses'] });
+      qc.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+}

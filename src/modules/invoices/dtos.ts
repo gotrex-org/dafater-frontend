@@ -47,6 +47,8 @@ export interface Invoice {
   paid: number;
   discount?: number;
   fake?: boolean;
+  /** فاتورة بيع معلقة: بدون أي تأثير لحد ما تترحّل */
+  pending?: boolean;
   /** مؤرشفة: مختفية من القوايم والتابات والبوابة — الحركات زي ما هي */
   hidden?: boolean;
   note?: string | null;
@@ -93,6 +95,8 @@ export interface CreateInvoiceDto {
   paid?: number;
   discount?: number;
   fake?: boolean;
+  /** فاتورة بيع معلقة: بدون أي تأثير لحد ما تترحّل */
+  pending?: boolean;
   treasuryId?: string;
   note?: string;
   exchangeRate?: number;
@@ -109,6 +113,8 @@ export interface UpdateInvoiceDto {
   paid?: number;
   discount?: number;
   fake?: boolean;
+  /** فاتورة بيع معلقة: بدون أي تأثير لحد ما تترحّل */
+  pending?: boolean;
   treasuryId?: string;
   note?: string;
   exchangeRate?: number;

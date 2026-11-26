@@ -32,6 +32,9 @@ export const useProfitLoss = ({ from, to }: R) =>
 export const useWarehouseExpenses = ({ from, to }: R) =>
   useQuery({ queryKey: ['reports', 'warehouse-expenses', from, to], queryFn: () => reportsApi.warehouseExpenses(from, to) });
 
+export const useAccountBalances = (asOf?: string) =>
+  useQuery({ queryKey: ['reports', 'account-balances', asOf ?? ''], queryFn: () => reportsApi.accountBalances(asOf) });
+
 export const useCustodyBalances = () =>
   useQuery({ queryKey: ['reports', 'custody-balances'], queryFn: () => reportsApi.custodyBalances() });
 
