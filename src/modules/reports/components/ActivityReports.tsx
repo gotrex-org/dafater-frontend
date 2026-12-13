@@ -56,6 +56,8 @@ export function TradeReportSection({ r }: { r: R }) {
                 {data.expensesByCategory.map((e) => (
                   <tr key={e.name}><td>مصروف تجارة: {e.name}</td><td className="num deb">− {EGP(e.total)}</td></tr>
                 ))}
+                {!!data.stockAdjustments && <tr><td>عجز وزيادة المخزن <span className="muted">(الكمية × متوسط التكلفة)</span></td><td className={`num ${data.stockAdjustments >= 0 ? 'cre' : 'deb'}`}>{EGP(data.stockAdjustments)}</td></tr>}
+                {!!data.purchaseReturnsDiff && <tr><td>فرق مرتجعات الشراء <span className="muted">(سعر المرتجع − متوسط التكلفة)</span></td><td className={`num ${data.purchaseReturnsDiff >= 0 ? 'cre' : 'deb'}`}>{EGP(data.purchaseReturnsDiff)}</td></tr>}
                 <tr className="mf-total"><td><b>صافي ربح التجارة</b></td><td className="num"><b>{EGP(data.netProfit)}</b></td></tr>
               </tbody>
             </table>

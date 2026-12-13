@@ -49,6 +49,8 @@ export interface TradeReport {
   dealsWithoutRate?: number;
   /** فواتير بيع فيها أصناف لسه ما اتشرتش — مكسبها يتحسب بعد الشراء */
   salesAwaitingPurchase?: number;
+  /** عجز وزيادة المخزن وفرق مرتجعات الشراء — موجب = مكسب */
+  stockAdjustments?: number; purchaseReturnsDiff?: number; unpricedAdjustments?: number;
   products: { id: string; name: string; unit: string | null; qty: number; sales: number; cost: number; profit: number }[];
   inventory: { total: number; warehouses: { id: string; name: string; value: number }[] };
 }
@@ -69,9 +71,17 @@ export interface VehicleProfits {
 export interface InactiveClient { id: string; name: string; lastActivity: string | null; daysSince: number | null; }
 // الأرباح والخسائر = ربح التجارة + ربح الشحن − التسويات النقدية − نصيب أسماء التصفية.
 export interface ProfitLoss {
-  trade: { netSales: number; cost: number; grossProfit: number; sellingCosts: number; discounts: number; expenses: number; profit: number };
+  trade: {
+    netSales: number; cost: number; grossProfit: number; sellingCosts: number; discounts: number; expenses: number;
+    /** موجب = مكسب، سالب = خسارة */
+    stockAdjustments?: number; purchaseReturnsDiff?: number;
+    profit: number;
+  };
   shipping: { income: number; vehicleCosts: number; expenses: number; profit: number };
   settlement: number; partnerShares: number; netProfit: number;
+  /** تسوية حساب بدون خزنة — موجب = مكسب */
+  accountAdjustments?: number;
+  unpricedAdjustments?: number;
   salesAwaitingPurchase?: number; dealsWithoutRate?: number;
 }
 export interface WarehouseExpenseRow { id: string; name: string; total: number; categories: { name: string; total: number }[]; }

@@ -177,6 +177,8 @@ export function ReportsView({ embedded = false }: { embedded?: boolean }) {
                   {!!pl.data.trade.sellingCosts && <tr><td>ناولون وشاي البيع والعمولات</td><td className="num deb">− {EGP(pl.data.trade.sellingCosts)}</td></tr>}
                   {!!pl.data.trade.discounts && <tr><td>خصومات منفصلة (صافي)</td><td className={`num ${pl.data.trade.discounts >= 0 ? 'cre' : 'deb'}`}>{EGP(pl.data.trade.discounts)}</td></tr>}
                   <tr><td>مصاريف التجارة</td><td className="num deb">− {EGP(pl.data.trade.expenses)}</td></tr>
+                  {!!pl.data.trade.stockAdjustments && <tr><td title="سجل التسويات: الكمية × متوسط التكلفة في تاريخ التسوية">عجز وزيادة المخزن</td><td className={`num ${pl.data.trade.stockAdjustments >= 0 ? 'cre' : 'deb'}`}>{EGP(pl.data.trade.stockAdjustments)}</td></tr>}
+                  {!!pl.data.trade.purchaseReturnsDiff && <tr><td title="سعر المرتجع للمورد مقابل متوسط تكلفة الصنف">فرق مرتجعات الشراء</td><td className={`num ${pl.data.trade.purchaseReturnsDiff >= 0 ? 'cre' : 'deb'}`}>{EGP(pl.data.trade.purchaseReturnsDiff)}</td></tr>}
                   <tr><td><b>ربح التجارة</b></td><td className="num"><b>{EGP(pl.data.trade.profit)}</b></td></tr>
                   <tr><td>إيرادات الشحن</td><td className="num">{EGP(pl.data.shipping.income)}</td></tr>
                   <tr><td>تكاليف العربيات</td><td className="num deb">− {EGP(pl.data.shipping.vehicleCosts)}</td></tr>
@@ -184,18 +186,24 @@ export function ReportsView({ embedded = false }: { embedded?: boolean }) {
                   <tr><td><b>ربح الشحن</b></td><td className="num"><b>{EGP(pl.data.shipping.profit)}</b></td></tr>
                   {!!pl.data.settlement && <tr><td>تسويات نقدية</td><td className="num deb">− {EGP(pl.data.settlement)}</td></tr>}
                   {!!pl.data.partnerShares && <tr><td>نصيب أسماء التصفية برأس المال</td><td className="num deb">− {EGP(pl.data.partnerShares)}</td></tr>}
+                  {!!pl.data.accountAdjustments && <tr><td title="تسوية حساب بدون خزنة: «عليه» مكسب و«له» خسارة">تسويات الحسابات</td><td className={`num ${pl.data.accountAdjustments >= 0 ? 'cre' : 'deb'}`}>{EGP(pl.data.accountAdjustments)}</td></tr>}
                   <tr className="mf-total"><td><b>صافي الربح</b></td><td className="num"><b>{EGP(pl.data.netProfit)}</b></td></tr>
                 </tbody>
               </table>
             </div>
             <div className="muted" style={{ fontSize: 12.5, marginTop: 8 }}>
-              صافي الربح = ربح التجارة + ربح الشحن − التسويات النقدية − نصيب أسماء التصفية. نفس أرقام تقرير التجارة وتقرير الشحن.
+              صافي الربح = ربح التجارة + ربح الشحن − التسويات النقدية − نصيب أسماء التصفية ± تسويات الحسابات. ربح التجارة يشمل عجز وزيادة المخزن وفرق مرتجعات الشراء.
             </div>
+            {!!pl.data.unpricedAdjustments && (
+              <div className="deb" style={{ fontSize: 12.5, marginTop: 6, fontWeight: 700 }}>
+                {pl.data.unpricedAdjustments} تسوية مخزن لصنف بدون سعر شراء ولا سعر تقييم، وهي خارج الحساب.
+              </div>
+            )}
           </>
         )}
         {!!pl.data?.salesAwaitingPurchase && (
           <div className="deb" style={{ fontSize: 12.5, marginTop: 8, fontWeight: 700 }}>
-            {pl.data.salesAwaitingPurchase} فاتورة بيع فيها أصناف لسه ما اتشرتش، ومكسبها هيتحسب بعد الشراء.
+            {pl.data.salesAwaitingPurchase} فاتورة بيع فيها أصناف لم تُشترَ بعد، وربحها يُحسب بعد الشراء.
           </div>
         )}
       </Collapsible>
