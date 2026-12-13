@@ -49,6 +49,7 @@ export function DriverTripsView() {
   const [initialPaid, setInitialPaid] = useState('');
   const [initialPaidTreasuryId, setInitialPaidTreasuryId] = useState('');
   const [teaMoney, setTeaMoney] = useState('');
+  const [teaTreasuryId, setTeaTreasuryId] = useState('');
   const [note, setNote] = useState('');
   const [err, setErr] = useState('');
 
@@ -58,7 +59,7 @@ export function DriverTripsView() {
   const resetForm = () => {
     setVehicleLabel('');
     setDriverName(''); setVehL(['', '', '']); setVehNumbers(''); setTrlL(['', '', '']); setTrlNumbers(''); setPartyId('');
-    setDepartureDate(todayISO()); setAgreedFreight(''); setInitialPaid(''); setInitialPaidTreasuryId(''); setTeaMoney(''); setNote(''); setErr('');
+    setDepartureDate(todayISO()); setAgreedFreight(''); setInitialPaid(''); setInitialPaidTreasuryId(''); setTeaMoney(''); setTeaTreasuryId(''); setNote(''); setErr('');
     setAdding(false);
   };
 
@@ -67,6 +68,8 @@ export function DriverTripsView() {
     if (!driverName.trim()) return setErr('اكتب اسم السائق');
     if (!partyId) return setErr('اختر العميل');
     if (!agreedFreight || Number(agreedFreight) <= 0) return setErr('اكتب الناولون المتفق عليه');
+    if (Number(initialPaid) > 0 && !initialPaidTreasuryId) return setErr('اختر الخزنة التي تخرج منها الدفعة المقدمة');
+    if (Number(teaMoney) > 0 && !teaTreasuryId) return setErr('اختر الخزنة التي يخرج منها شاي السائق');
     createTrip.mutate(
       {
         partyId,
@@ -81,6 +84,7 @@ export function DriverTripsView() {
         initialPaid: Number(initialPaid) || undefined,
         initialPaidTreasuryId: initialPaidTreasuryId || undefined,
         teaMoney: Number(teaMoney) || undefined,
+        teaTreasuryId: Number(teaMoney) > 0 ? teaTreasuryId : undefined,
       },
       { onSuccess: resetForm, onError: (e: any) => setErr(e.message) },
     );
@@ -197,12 +201,17 @@ export function DriverTripsView() {
             </Field>
             {Number(initialPaid) > 0 && (
               <Field label="خزنة الدفعة المقدمة">
-                <Combobox options={allTreasury} value={initialPaidTreasuryId} onChange={setInitialPaidTreasuryId} placeholder="اختياري…" />
+                <Combobox options={allTreasury} value={initialPaidTreasuryId} onChange={setInitialPaidTreasuryId} placeholder="اختر الخزنة…" />
               </Field>
             )}
             <Field label="شاي للسائق (اختياري)">
               <MoneyInput value={teaMoney} onChange={setTeaMoney} placeholder="0.00" />
             </Field>
+            {Number(teaMoney) > 0 && (
+              <Field label="خزنة الشاي">
+                <Combobox options={allTreasury} value={teaTreasuryId} onChange={setTeaTreasuryId} placeholder="اختر الخزنة…" />
+              </Field>
+            )}
             <Field label="ملاحظة">
               <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="اختياري…" />
             </Field>

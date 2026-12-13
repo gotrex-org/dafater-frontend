@@ -172,6 +172,11 @@ export function DealEditor({ onClose, initialDeal }: { onClose: () => void; init
     if (!supplierId) return setError('اختر المورد');
     if (items.length === 0 && chargesDto.length === 0) return setError('أضف صنفاً أو بند شحن واحداً على الأقل');
     if ((paidInNow > 0 || paidOutNow > 0) && !treasuryId) return setError('حددت مبلغاً محصلاً أو مدفوعاً. اختر الخزنة التي يخرج منها المبلغ أو يدخل إليها');
+    // الناولون والشاي يخرجان من خزنة البند، أو من خزنة العملية لو البند بدون خزنة.
+    if (!treasuryId) {
+      const i = items.findIndex((it) => ((it.freight ?? 0) > 0 && !it.freightTreasuryId) || ((it.tea ?? 0) > 0 && !it.teaTreasuryId));
+      if (i >= 0) return setError(`الصنف رقم ${i + 1}: حددت ناولوناً أو شاياً. اختر الخزنة التي يخرج منها المبلغ`);
+    }
 
     const dto = {
       date, no: no.trim() || undefined, clientId, supplierId, items, charges: chargesDto,

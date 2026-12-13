@@ -45,6 +45,7 @@ export function DriverTripEditor({ manifest, onSaved, onSkip }: Props) {
   const [initialPaid, setInitialPaid] = useState('');
   const [initialPaidTreasuryId, setInitialPaidTreasuryId] = useState('');
   const [teaMoney, setTeaMoney] = useState('');
+  const [teaTreasuryId, setTeaTreasuryId] = useState('');
   const [note, setNote] = useState('');
   const [err, setErr] = useState('');
 
@@ -53,6 +54,8 @@ export function DriverTripEditor({ manifest, onSaved, onSkip }: Props) {
     if (!driverName.trim()) return setErr('اكتب اسم السائق');
     if (!partyId) return setErr('اختر العميل');
     if (!agreedFreight || Number(agreedFreight) <= 0) return setErr('اكتب الناولون المتفق عليه');
+    if (Number(initialPaid) > 0 && !initialPaidTreasuryId) return setErr('اختر الخزنة التي تخرج منها الدفعة المقدمة');
+    if (Number(teaMoney) > 0 && !teaTreasuryId) return setErr('اختر الخزنة التي يخرج منها شاي السائق');
     create.mutate(
       {
         manifestId: manifest.id,
@@ -67,6 +70,7 @@ export function DriverTripEditor({ manifest, onSaved, onSkip }: Props) {
         initialPaid: Number(initialPaid) || undefined,
         initialPaidTreasuryId: initialPaidTreasuryId || undefined,
         teaMoney: Number(teaMoney) || undefined,
+        teaTreasuryId: Number(teaMoney) > 0 ? teaTreasuryId : undefined,
       },
       {
         onSuccess: onSaved,
@@ -125,12 +129,17 @@ export function DriverTripEditor({ manifest, onSaved, onSkip }: Props) {
           </Field>
           {Number(initialPaid) > 0 && (
             <Field label="خزينة الدفعة الأولى">
-              <Combobox options={treasury?.data ?? []} value={initialPaidTreasuryId} onChange={setInitialPaidTreasuryId} placeholder="اختياري…" />
+              <Combobox options={treasury?.data ?? []} value={initialPaidTreasuryId} onChange={setInitialPaidTreasuryId} placeholder="اختر الخزنة…" />
             </Field>
           )}
           <Field label="شاي للسائق (اختياري)">
             <MoneyInput value={teaMoney} onChange={setTeaMoney} placeholder="0.00" />
           </Field>
+          {Number(teaMoney) > 0 && (
+            <Field label="خزنة الشاي">
+              <Combobox options={treasury?.data ?? []} value={teaTreasuryId} onChange={setTeaTreasuryId} placeholder="اختر الخزنة…" />
+            </Field>
+          )}
           <Field label="ملاحظة">
             <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="اختياري…" />
           </Field>

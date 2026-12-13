@@ -315,6 +315,11 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
     if (!warehouseId) return setError('اختر المخزن');
     if (items.length === 0 && chargesDto.length === 0) return setError('أضف صنفاً أو بند شحن واحداً على الأقل');
     if (paidNow > 0 && !treasuryId) return setError('حددت مبلغاً مدفوعاً. اختر الخزنة التي يخرج منها المبلغ أو يدخل إليها');
+    // الناولون والشاي يخرجان من خزنة البند، أو من خزنة الفاتورة لو البند بدون خزنة.
+    if (willBeEffective && !treasuryId) {
+      const i = items.findIndex((it) => (it.freight > 0 && !it.freightTreasuryId) || (it.tea > 0 && !it.teaTreasuryId));
+      if (i >= 0) return setError(`الصنف رقم ${i + 1}: حددت ناولوناً أو شاياً. اختر الخزنة التي يخرج منها المبلغ`);
+    }
 
 
     if (isEdit) {
