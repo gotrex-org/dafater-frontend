@@ -66,8 +66,17 @@ export function ReturnDetailById({ uid, onBack }: { uid: string; onBack: () => v
   return <ReturnDetail ret={data} onBack={onBack} backLabel="→ رجوع لكشف الحساب" />;
 }
 
-function ReturnDetail({ ret, onBack, backLabel = '→ رجوع للمرتجعات' }: { ret: ReturnDoc; onBack: () => void; backLabel?: string }) {
-  const { can } = useAuth();
+function ReturnDetail({ ret: initial, onBack, backLabel = '→ رجوع للمرتجعات' }: { ret: ReturnDoc; onBack: () => void; backLabel?: string }) {
+  const { can, user } = useAuth();
+  const { open } = useWindows();
+  // بعد التعديل يُعرض المرتجع بآخر بيانات من الـ API
+  const { data: fresh } = useReturn(initial.id);
+  const ret = fresh ?? initial;
+  const openEdit = () => open({
+    id: `return:${ret.id}`,
+    title: `تعديل مرتجع رقم ${ret.no}`,
+    render: (close) => <ReturnEditor ret={ret} onClose={close} />,
+  });
   const deleteReturn = useDeleteReturn();
   const t = total(ret);
   const isSale = ret.kind === 'SALE';
@@ -81,6 +90,7 @@ function ReturnDetail({ ret, onBack, backLabel = '→ رجوع للمرتجعا�
     <>
       <div className="toolbar no-print">
         <button className="btn btn-ghost btn-sm" onClick={onBack}>{backLabel}</button>
+        {user?.isPrimary && <button className="btn btn-ghost btn-sm" onClick={openEdit}>تعديل</button>}
         {can('invoices.delete') && <button className="btn btn-danger btn-sm" onClick={handleDelete} disabled={deleteReturn.isPending}>حذف</button>}
         <button className="btn btn-primary btn-sm sp" onClick={() => window.print()}>🖨 طباعة</button>
       </div>

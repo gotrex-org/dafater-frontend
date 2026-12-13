@@ -24,6 +24,12 @@ function invalidateDerived(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ['treasury'] });
   qc.invalidateQueries({ queryKey: ['warehouses'] });
   qc.invalidateQueries({ queryKey: ['dashboard'] });
+  // كشف الحساب والفاتورة الأصلية والتقارير وكارت الصنف وعربيات التصفية — كلها بتقرا المرتجع
+  qc.invalidateQueries({ queryKey: ['transactions'] });
+  qc.invalidateQueries({ queryKey: ['invoices'] });
+  qc.invalidateQueries({ queryKey: ['reports'] });
+  qc.invalidateQueries({ queryKey: ['products'] });
+  qc.invalidateQueries({ queryKey: ['settlement'] });
 }
 
 export function useCreateReturn() {
@@ -38,6 +44,15 @@ export function useDeleteReturn() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, cascade }: { id: string; cascade?: boolean }) => returnsApi.remove(id, cascade),
+    onSuccess: () => invalidateDerived(qc),
+  });
+}
+
+// تعديل المرتجع بيبني حركاته من جديد — الرصيد والخزنة والمخزون وكشف الحساب بيتحدّثوا معاه.
+export function useUpdateReturn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, dto }: { id: string; dto: Omit<CreateReturnDto, 'kind'> }) => returnsApi.update(id, dto),
     onSuccess: () => invalidateDerived(qc),
   });
 }

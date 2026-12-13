@@ -11,28 +11,33 @@ import { useAllTreasury } from '../../treasury/hooks';
 import { useInvoices } from '../../invoices/hooks';
 import { ProductCombobox } from '../../products/components/ProductCombobox';
 import { PartyCombobox } from '../../invoices/components/PartyCombobox';
-import { useCreateReturn } from '../hooks';
+import { useCreateReturn, useUpdateReturn } from '../hooks';
 import type { Invoice, InvoiceKind } from '../../invoices/dtos';
-import type { CreateReturnDto } from '../dtos';
+import type { CreateReturnDto, ReturnDoc } from '../dtos';
 
 interface FreeLine { _k: number; productId: string; qty: string; price: string; }
 let _k = 0;
 const blank = (): FreeLine => ({ _k: _k++, productId: '', qty: '', price: '' });
 const num = (s: string) => Number(s) || 0;
 
-export function ReturnEditor({ onClose }: { onClose: () => void }) {
-  const [mode, setMode] = useState<'invoice' | 'free'>('invoice');
-  const [kind, setKind] = useState<InvoiceKind>('SALE'); // free mode only; invoice mode inherits
-  const [date, setDate] = useState(todayISO());
-  const [note, setNote] = useState('');
-  const [refund, setRefund] = useState('');
-  const [treasuryId, setTreasuryId] = useState('');
+// ret = تعديل مرتجع موجود: نفس شكل «المرتجع الحر» بأصنافه، والنوع ثابت. المرتجع من فاتورة
+// يفضل مربوط بيها (الطرف ثابت)، والكميات بتتراجع على المتبقي فيها في الـ API.
+export function ReturnEditor({ onClose, ret }: { onClose: () => void; ret?: ReturnDoc }) {
+  const isEdit = !!ret;
+  const [mode, setMode] = useState<'invoice' | 'free'>(isEdit ? 'free' : 'invoice');
+  const [kind, setKind] = useState<InvoiceKind>(ret?.kind ?? 'SALE'); // free mode only; invoice mode inherits
+  const [date, setDate] = useState(ret?.date?.slice(0, 10) ?? todayISO());
+  const [note, setNote] = useState(ret?.note ?? '');
+  const [refund, setRefund] = useState(ret && ret.refund > 0 ? String(ret.refund) : '');
+  const [treasuryId, setTreasuryId] = useState(ret?.treasury?.id ?? '');
   const [error, setError] = useState('');
 
   const { data: warehouses } = useAllWarehouses();
   const { data: treasury } = useAllTreasury();
   const { data: products } = useAllProducts();
   const createReturn = useCreateReturn();
+  const updateReturn = useUpdateReturn();
+  const isPending = createReturn.isPending || updateReturn.isPending;
 
   // ── invoice mode ──
   const [invSearch, setInvSearch] = useState('');
@@ -43,9 +48,13 @@ export function ReturnEditor({ onClose }: { onClose: () => void }) {
   // ── free mode ──
   const role = kind === 'SALE' ? 'CLIENT' : 'SUPPLIER';
   const { data: parties } = useAllParties(role);
-  const [partyId, setPartyId] = useState('');
-  const [warehouseId, setWarehouseId] = useState('');
-  const [lines, setLines] = useState<FreeLine[]>([blank()]);
+  const [partyId, setPartyId] = useState(ret?.party?.id ?? '');
+  const [warehouseId, setWarehouseId] = useState(ret?.warehouse?.id ?? '');
+  const [lines, setLines] = useState<FreeLine[]>(() =>
+    ret?.items.length
+      ? ret.items.map((it) => ({ _k: _k++, productId: it.product?.id ?? '', qty: String(it.qty), price: String(it.price) }))
+      : [blank()],
+  );
   const setLine = (i: number, patch: Partial<FreeLine>) =>
     setLines((ls) => ls.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
 
@@ -87,7 +96,15 @@ export function ReturnEditor({ onClose }: { onClose: () => void }) {
         refund: num(refund) || undefined, treasuryId: treasuryId || undefined, note: note || undefined,
       };
     }
-    if (num(refund) > 0 && !treasuryId) return setError('اخترت مبلغ استرداد — لازم تختار الخزنة');
+    if (num(refund) > 0 && !treasuryId) return setError('حددت مبلغ استرداد. اختر الخزنة');
+    if (isEdit) {
+      const { kind: _kind, ...rest } = dto;
+      updateReturn.mutate(
+        { id: ret!.id, dto: { ...rest, no: ret!.no, invoiceId: ret!.invoice?.id, note: note.trim() } },
+        { onSuccess: () => onClose(), onError: (e: any) => setError(e.message) },
+      );
+      return;
+    }
     createReturn.mutate(dto, { onSuccess: () => onClose(), onError: (e: any) => setError(e.message) });
   };
 
@@ -96,15 +113,23 @@ export function ReturnEditor({ onClose }: { onClose: () => void }) {
   return (
     <>
       <button className="btn btn-ghost btn-sm" onClick={onClose}>→ رجوع</button>
-      <PageTitle title="مرتجع جديد" subtitle="مرتجع بيع يرجّع البضاعة للمخزن ويقلّل رصيد العميل · مرتجع شراء يخرجها ويقلّل رصيد المورد" />
+      <PageTitle title={isEdit ? `تعديل ${ret!.kind === 'SALE' ? 'مرتجع بيع' : 'مرتجع شراء'} رقم ${ret!.no}` : 'مرتجع جديد'} subtitle="مرتجع بيع يرجّع البضاعة للمخزن ويقلّل رصيد العميل · مرتجع شراء يخرجها ويقلّل رصيد المورد" />
       <div className="card" onKeyDown={fieldNavKeyDown}>
-        <div className="toolbar">
-          <SegmentedControl
-            value={mode}
-            onChange={(v) => { setMode(v as 'invoice' | 'free'); setError(''); }}
-            options={[{ value: 'invoice', label: 'من فاتورة' }, { value: 'free', label: 'مرتجع حر' }]}
-          />
-        </div>
+        {isEdit ? (
+          ret!.invoice && (
+            <div className="muted" style={{ padding: '12px 16px 0' }}>
+              من فاتورة <b>#{ret!.invoice.no}</b>. الكمية المرتجعة لا تزيد عن المتبقي في الفاتورة.
+            </div>
+          )
+        ) : (
+          <div className="toolbar">
+            <SegmentedControl
+              value={mode}
+              onChange={(v) => { setMode(v as 'invoice' | 'free'); setError(''); }}
+              options={[{ value: 'invoice', label: 'من فاتورة' }, { value: 'free', label: 'مرتجع حر' }]}
+            />
+          </div>
+        )}
 
         {mode === 'invoice' ? (
           <>
@@ -159,17 +184,22 @@ export function ReturnEditor({ onClose }: { onClose: () => void }) {
           </>
         ) : (
           <>
-            <div className="toolbar" style={{ marginTop: 4 }}>
-              <SegmentedControl
-                value={kind}
-                onChange={(v) => { setKind(v as InvoiceKind); setPartyId(''); }}
-                options={[{ value: 'SALE', label: 'مرتجع بيع (عميل)' }, { value: 'PURCHASE', label: 'مرتجع شراء (مورد)' }]}
-              />
-            </div>
+            {!isEdit && (
+              <div className="toolbar" style={{ marginTop: 4 }}>
+                <SegmentedControl
+                  value={kind}
+                  onChange={(v) => { setKind(v as InvoiceKind); setPartyId(''); }}
+                  options={[{ value: 'SALE', label: 'مرتجع بيع (عميل)' }, { value: 'PURCHASE', label: 'مرتجع شراء (مورد)' }]}
+                />
+              </div>
+            )}
             <div className="form-grid">
               <Field label="التاريخ"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
               <Field label={isSale ? 'العميل' : 'المورد'}>
-                <PartyCombobox parties={parties?.data ?? []} value={partyId} onChange={setPartyId} role={role} />
+                {/* المرتجع من فاتورة طرفه طرف الفاتورة — لا يتغير */}
+                {ret?.invoice
+                  ? <input value={ret.party?.name ?? ''} readOnly />
+                  : <PartyCombobox parties={parties?.data ?? []} value={partyId} onChange={setPartyId} role={role} />}
               </Field>
               <Field label="المخزن"><Combobox options={warehouses?.data ?? []} value={warehouseId} onChange={setWarehouseId} /></Field>
             </div>
@@ -208,8 +238,8 @@ export function ReturnEditor({ onClose }: { onClose: () => void }) {
         <div className="page-title num" style={{ padding: '0 16px' }}>إجمالي المرتجع: {EGP(total)}</div>
         <div className="err-text" style={{ padding: '0 16px' }}>{error}</div>
         <div className="toolbar" style={{ padding: 16 }}>
-          <button className="btn btn-primary" onClick={save} disabled={createReturn.isPending}>
-            {createReturn.isPending ? '...' : 'حفظ المرتجع'}
+          <button className="btn btn-primary" onClick={save} disabled={isPending}>
+            {isPending ? '...' : isEdit ? 'حفظ التعديلات' : 'حفظ المرتجع'}
           </button>
           <button className="btn btn-ghost" onClick={onClose}>إلغاء</button>
         </div>

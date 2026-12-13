@@ -13,5 +13,6 @@ export const returnsApi = {
   get: (id: string) => api.get<ReturnDoc>(`/returns/${id}`),
   nextNo: (partyId: string) => api.get<{ no: string }>(`/returns/next-no?partyId=${encodeURIComponent(partyId)}`),
   create: (dto: CreateReturnDto) => api.post<ReturnDoc>('/returns', dto),
+  update: (id: string, dto: Omit<CreateReturnDto, 'kind'>) => api.patch<ReturnDoc>(`/returns/${id}`, dto),
   remove: (id: string, cascade?: boolean) => api.del<void>(`/returns/${id}${cascade ? '?cascade=true' : ''}`),
 };
