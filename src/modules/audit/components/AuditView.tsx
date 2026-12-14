@@ -31,7 +31,7 @@ const FIELD_LABELS: Record<string, string> = {
   paidIn: 'محصّل', paidOut: 'مدفوع', expAmt: 'مبلغ إضافي',
 };
 
-const ENTITY: Record<string, string> = {
+export const ENTITY: Record<string, string> = {
   invoices: 'فاتورة', manifests: 'كشف عربية', parties: 'حساب/طرف', products: 'صنف', requests: 'طلب',
   deals: 'بيع خارجي', adjustments: 'تسوية مخزن', treasury: 'خزينة', transactions: 'حركة',
   warehouses: 'مخزن', 'expense-categories': 'بند مصروف', users: 'مستخدم', orders: 'طلبية عميل',

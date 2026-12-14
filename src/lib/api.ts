@@ -44,7 +44,10 @@ http.interceptors.response.use(
     // Background writes (e.g. the online heartbeat) opt out via `silent` so they
     // don't pop a "تم بنجاح" toast every minute.
     const method = res.config.method?.toLowerCase();
-    if (method && method !== 'get' && !(res.config as any).silent) {
+    if (res.data?.deleteRequested) {
+      // حذف من غير المالك: اتسجل طلب بس، والعنصر باقي لحد موافقة المالك
+      toast.info(res.data.message ?? 'تم إرسال طلب الحذف إلى المالك للموافقة');
+    } else if (method && method !== 'get' && !(res.config as any).silent) {
       toast.success('تم بنجاح');
     }
     return res;
@@ -62,8 +65,10 @@ http.interceptors.response.use(
       // also drop the cached user, otherwise a stale user (e.g. after the token
       // is revoked) keeps bouncing the app /login -> /dashboard -> 401 -> /login
       localStorage.removeItem('dafater-user');
+      localStorage.removeItem('dafater-last-activity');
       if (!location.pathname.startsWith('/login') && !location.pathname.startsWith('/order')) {
-        location.href = '/login';
+        // replace مش href: زرار الرجوع ما يرجعش للصفحة اللي الجلسة انتهت فيها
+        location.replace('/login');
       }
       // انتهاء الجلسة أمر طبيعي — منعرضش توست خطأ أحمر وإحنا بنحوّل لصفحة الدخول
       const err = new Error(message) as Error & { status?: number };

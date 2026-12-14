@@ -12,6 +12,8 @@ import {
 import { useReminderDueCount } from '@/modules/reminders/hooks';
 import { useWarehouseDueCount } from '@/modules/warehouse-expenses/hooks';
 import { RemindersView } from '@/modules/reminders/components/RemindersView';
+import { useDeleteRequests } from '@/modules/delete-requests/hooks';
+import { DeleteRequestsView } from '@/modules/delete-requests/components/DeleteRequestsView';
 
 // Sections render as normal full pages inside <SectionOutlet/>, but each is a mounted
 // window with a "🗕 تصغير" button — minimizing sends it to the bottom dock with its state
@@ -24,6 +26,9 @@ function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimar
   const { data: due } = useReminderDueCount(isPrimary);
   const { data: whDue } = useWarehouseDueCount(isPrimary);
   const [remindersOpen, setRemindersOpen] = useState(false);
+  // أي حذف من غير المالك بيستنى موافقته
+  const { data: deleteRequests } = useDeleteRequests(isPrimary);
+  const [deletesOpen, setDeletesOpen] = useState(false);
 
   const spec = (s: SectionDef) => ({ view: s.view, title: s.label, href: s.href, node: <s.Component /> });
   const openSection = (s: SectionDef) => navigateSection(spec(s));
@@ -58,6 +63,11 @@ function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimar
               <span className="rem-bell-dot" data-due={dueCount > 0}>{dueCount > 0 ? dueCount : '!'}</span>
             </button>
           )}
+          {isPrimary && !!deleteRequests?.length && (
+            <button className="btn btn-danger btn-sm" onClick={() => setDeletesOpen(true)} title="طلبات حذف بانتظار موافقتك">
+              🗑 {deleteRequests.length} طلب حذف
+            </button>
+          )}
           <span>أهلاً بك <b>{userName}</b></span>
           <button className="logout" onClick={onLogout}>خروج</button>
         </div>
@@ -87,6 +97,15 @@ function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimar
           </div>
         </div>
       )}
+
+      {deletesOpen && (
+        <div className="modal-overlay" onClick={() => setDeletesOpen(false)}>
+          <div className="modal" style={{ maxWidth: 900, width: '96%', maxHeight: '86vh', overflow: 'auto' }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head"><b>طلبات الحذف بانتظار الموافقة</b><button className="btn btn-ghost btn-sm" onClick={() => setDeletesOpen(false)}>×</button></div>
+            <div className="modal-body"><DeleteRequestsView /></div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
@@ -109,7 +128,7 @@ export default function AppLayout() {
           <span className="logo">دفا<b>تر</b></span>
           <div className="userbox">
             <span>أهلاً بك <b>{user.name}</b></span>
-            <button className="logout" onClick={() => { logout(); router.replace('/login'); }}>خروج</button>
+            <button className="logout" onClick={logout}>خروج</button>
           </div>
         </header>
         <main className="page"><CustomerPortal user={user} /></main>
@@ -120,7 +139,7 @@ export default function AppLayout() {
   return (
     <UnsavedProvider>
       <WindowsProvider>
-        <Desktop userName={user.name} isPrimary={!!user.isPrimary} onLogout={() => { logout(); router.replace('/login'); }} />
+        <Desktop userName={user.name} isPrimary={!!user.isPrimary} onLogout={logout} />
       </WindowsProvider>
     </UnsavedProvider>
   );
