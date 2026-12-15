@@ -30,6 +30,9 @@ export function StatementPanel({ partner, hideCards = false }: { partner: Partne
   if (isLoading || !data) return <Spinner />;
 
   const byCapital = partner.shareBasis === 'CAPITAL';
+  const byShipping = partner.shareBasis === 'SHIPPING';
+  // النصيب (ممكن يبقى خسارة) — برأس المال من الفواتير، وتصفية الشحن من العربيات
+  const byShare = byCapital || byShipping;
 
   return (
     <>
@@ -37,7 +40,7 @@ export function StatementPanel({ partner, hideCards = false }: { partner: Partne
         <>
           <StatsGrid columns={4}>
             <StatCard label="المدفوعات" value={EGP(data.capital)} />
-            <StatCard label={byCapital ? `نصيب ${partner.name}` : 'التصفية'} value={EGP(data.dues)} variant="blue" />
+            <StatCard label={byShare ? `نصيب ${partner.name}` : 'التصفية'} value={EGP(data.dues)} variant="blue" />
             <StatCard label="السحب" value={EGP(data.paid)} variant="gold" />
             <StatCard
               label="الرصيد له"
@@ -47,8 +50,8 @@ export function StatementPanel({ partner, hideCards = false }: { partner: Partne
           </StatsGrid>
 
           <div className="muted" style={{ fontSize: 12, margin: '6px 2px 10px' }}>
-            {byCapital ? 'كل سطر نصيب من صافي ربح فاتورة بنسبة رأس المال. ' : ''}
-            الرصيد = المدفوعات + {byCapital ? 'النصيب' : 'التصفية'} − السحب. المدفوعات تدخل الخزنة والسحب يخرج
+            {byCapital ? 'كل سطر نصيب من صافي ربح فاتورة بنسبة رأس المال. ' : byShipping ? `كل سطر نصيب من صافي ربح عربية بنسبة ${partner.shippingPercent}%. ` : ''}
+            الرصيد = المدفوعات + {byShare ? 'النصيب' : 'التصفية'} − السحب. المدفوعات تدخل الخزنة والسحب يخرج
             منها، وكلاهما في أرصدة الحسابات.
           </div>
         </>
@@ -71,7 +74,9 @@ export function StatementPanel({ partner, hideCards = false }: { partner: Partne
         <div className="card" style={{ padding: 16 }}>
           <b>لا توجد حركات في كشف حساب {partner.name} حتى الآن.</b>
           <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
-            {byCapital
+            {byShipping
+              ? 'تظهر الحركات بعد اختيار العربيات، أو تسجيل مدفوعات أو سحب.'
+              : byCapital
               ? 'تظهر الحركات بعد اختيار الفواتير وتسعير أصنافها من قوائم أسعار المورد.'
               : 'تظهر الحركات بعد تصفية الأصناف، أو تسجيل مدفوعات أو سحب.'}
           </div>

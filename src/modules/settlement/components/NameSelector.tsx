@@ -9,7 +9,9 @@ import type { Partner } from '../dtos';
 export function methodLabel(p: Partner) {
   return p.shareBasis === 'FIXED'
     ? 'تصفية ثابتة'
-    : `رأس مال ${EGP(p.capital)}`;
+    : p.shareBasis === 'SHIPPING'
+      ? `تصفية شحن ${p.shippingPercent ?? 0}%`
+      : `رأس مال ${EGP(p.capital)}`;
 }
 
 /**

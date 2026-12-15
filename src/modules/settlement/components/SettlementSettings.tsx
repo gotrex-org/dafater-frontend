@@ -47,6 +47,7 @@ export function SettlementSettings({ partner }: { partner: Partner }) {
   const [name, setName] = useState(partner.name);
   const [basis, setBasis] = useState<ShareBasis>(partner.shareBasis);
   const [capital, setCapital] = useState(String(partner.capital || ''));
+  const [shipPct, setShipPct] = useState(String(partner.shippingPercent || ''));
 
   // الخانات الاختيارية: مفعّلة إذا كانت لها قيمة محفوظة
   const [useSupplier, setUseSupplier] = useState(partner.suppliers.length > 0);
@@ -67,6 +68,8 @@ export function SettlementSettings({ partner }: { partner: Partner }) {
 
   const save = () => {
     if (!name.trim()) return setError('اكتب الاسم');
+    const pct = Number(shipPct) || 0;
+    if (basis === 'SHIPPING' && !(pct > 0 && pct <= 100)) return setError('اكتب نسبة الشحن من 1 إلى 100');
     setError('');
     update.mutate(
       {
@@ -79,6 +82,7 @@ export function SettlementSettings({ partner }: { partner: Partner }) {
           capital: Number(capital) || 0,
           supplierIds: useSupplier && supplierId ? [supplierId] : [],
           cartonExpense: useCarton ? Number(carton) || 0 : 0,
+          ...(basis === 'SHIPPING' ? { shippingPercent: pct } : {}),
           userId: useUser && userId ? userId : null,
           note: note || undefined,
           active,
@@ -110,8 +114,18 @@ export function SettlementSettings({ partner }: { partner: Partner }) {
           <select value={basis} onChange={(e) => setBasis(e.target.value as ShareBasis)} style={selectStyle}>
             <option value="CAPITAL">برأس المال</option>
             <option value="FIXED">تصفية ثابتة</option>
+            <option value="SHIPPING">تصفية شحن</option>
           </select>
         </Field>
+
+        {basis === 'SHIPPING' && (
+          <Field label={`نسبة ${who} من ربح كل عربية (%)`}>
+            <input
+              type="number" min={0} max={100} step="0.01" inputMode="decimal"
+              value={shipPct} onChange={(e) => setShipPct(e.target.value)} placeholder="مثلاً 30"
+            />
+          </Field>
+        )}
 
         {/* برأس المال: أساس النسبة. في التصفية الثابتة: رصيد افتتاحي له في حسابه */}
         <Field label={`رأس مال ${who} الافتتاحي`}>
@@ -129,6 +143,8 @@ export function SettlementSettings({ partner }: { partner: Partner }) {
           </label>
         </Field>
 
+        {/* المورد وقوائم الأسعار للبضاعة بس — تصفية الشحن على العربيات */}
+        {basis !== 'SHIPPING' && (
         <Toggle on={useSupplier} onChange={setUseSupplier} label="تحديد مورد">
           <Combobox
             options={suppliers?.data ?? []}
@@ -140,6 +156,7 @@ export function SettlementSettings({ partner }: { partner: Partner }) {
             الحساب على أصناف هذا المورد فقط، وسعر الشراء من قوائم أسعاره.
           </div>
         </Toggle>
+        )}
 
         {/* مصروف التشغيل يُخصم من ربح الفواتير، فلا معنى له للتصفية الثابتة */}
         {basis === 'CAPITAL' && (
@@ -157,7 +174,13 @@ export function SettlementSettings({ partner }: { partner: Partner }) {
       </div>
 
       <div className="muted" style={{ fontSize: 12, marginTop: 10, lineHeight: 1.8 }}>
-        {basis === 'CAPITAL' ? (
+        {basis === 'SHIPPING' ? (
+          <>
+            نصيب {who} من كل عربية = صافي ربح العربية × {Number(shipPct) > 0 ? `${shipPct}%` : 'النسبة'}.
+            {' '}صافي الربح = بنود الشحن على العملاء − (الإيجار + الجمرك والتخليص + التحميل والشفتنة + الناولون)،
+            نفس كشف العربية. الخسارة عليه بنفس النسبة. العربيات تُحدد من «اختيار العربيات».
+          </>
+        ) : basis === 'CAPITAL' ? (
           <>
             نسبة {who} في كل فاتورة = رأس ماله في تاريخها ÷ رأس مال الأصناف × 100، بحد أقصى 100%.
             {' '}وصافي الربح = إجمالي البيع − إجمالي الشراء
@@ -169,7 +192,7 @@ export function SettlementSettings({ partner }: { partner: Partner }) {
             فاتورة على حدة من تاب «التصفية»، فكل فاتورة بمبلغها.
           </>
         )}
-        {!useSupplier && ' بدون مورد محدد لا توجد أصناف تُحسب.'}
+        {!useSupplier && basis !== 'SHIPPING' && ' بدون مورد محدد لا توجد أصناف تُحسب.'}
       </div>
 
       {error && <div className="err-text" style={{ marginTop: 8 }}>{error}</div>}

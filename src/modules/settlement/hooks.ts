@@ -331,3 +331,29 @@ export function useRemoveTruck(partnerId: string) {
     onSuccess: () => invalidateAll(qc),
   });
 }
+
+// ------------------------ تصفية الشحن (كشوف العربيات) ------------------------
+
+export function useShippingCandidates(partnerId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: [KEY, 'shipping-candidates', partnerId],
+    queryFn: () => settlementApi.shippingCandidates(partnerId!),
+    enabled: !!partnerId && enabled,
+  });
+}
+
+export function useAddShipping(partnerId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (manifestIds: string[]) => settlementApi.addShipping(partnerId, manifestIds),
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+export function useRemoveShipping(partnerId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => settlementApi.removeShipping(partnerId, id),
+    onSuccess: () => invalidateAll(qc),
+  });
+}

@@ -15,11 +15,12 @@ import { NameSelector, methodLabel } from './NameSelector';
 import { FixedPanel, FixedPicker } from './FixedPanel';
 import { StatementPanel } from './StatementPanel';
 import { TruckDetailModal, TruckPicker, TrucksTable } from './TrucksPanel';
+import { ShippingPicker, ShippingTable } from './ShippingPanel';
 
 /** البار الأعلى: ثلاث تابات فقط. */
 type Tab = 'settlement' | 'statement' | 'settings';
 /** أقسام تاب «التصفية» نفسها. */
-type Sub = 'invoices' | 'pick' | 'trucks' | 'pickTrucks' | 'prices' | 'supplier';
+type Sub = 'invoices' | 'pick' | 'trucks' | 'pickTrucks' | 'prices' | 'supplier' | 'shipping' | 'pickShipping';
 
 const LAST_KEY = 'dafater-settlement-name';
 
@@ -61,6 +62,7 @@ export function SettlementView() {
 
   const hasSupplier = !!partner?.suppliers.length;
   const isFixed = partner?.shareBasis === 'FIXED';
+  const isShipping = partner?.shareBasis === 'SHIPPING';
 
   // إعدادات التصفية للمالك فقط — صاحب الاسم يرى تصفيته وكشف حسابه
   const tabs: { value: Tab; label: string }[] = [
@@ -71,7 +73,11 @@ export function SettlementView() {
 
   // أقسام تاب التصفية تتبع الطريقة والصلاحية: قوائم الأسعار والإيداعات لا
   // معنى لها بدون مورد، والتصفية الثابتة لا تقرأ من قوائم الأسعار أصلاً
-  const subs: { value: Sub; label: string }[] = [
+  // تصفية الشحن: عربيات (كشوف عربيات) بس — مفيش فواتير ولا مورد ولا قوائم أسعار
+  const subs: { value: Sub; label: string }[] = isShipping ? [
+    { value: 'shipping', label: 'العربيات' },
+    ...(isAdmin ? [{ value: 'pickShipping' as Sub, label: 'اختيار العربيات' }] : []),
+  ] : [
     { value: 'invoices', label: isFixed ? 'الأصناف' : 'الفواتير' },
     // التصفية الثابتة: صاحب الاسم يختار الأصناف بنفسه وتنتظر موافقة المالك
     ...(isFixed ? [{ value: 'pick' as Sub, label: 'اختيار الأصناف' }]
@@ -84,10 +90,11 @@ export function SettlementView() {
   ];
   const subAvailable = subs.some((s) => s.value === sub);
 
-  // القسم غير المتاح لهذا الاسم يرجع العرض إلى الفواتير
+  // القسم غير المتاح لهذا الاسم يرجع العرض إلى أول قسم (الفواتير، أو العربيات في تصفية الشحن)
+  const firstSub = subs[0]?.value ?? 'invoices';
   useEffect(() => {
-    if (partner && !subAvailable) setSub('invoices');
-  }, [partner, subAvailable]);
+    if (partner && !subAvailable) setSub(firstSub);
+  }, [partner, subAvailable, firstSub]);
 
   // تاب الإعدادات تختفي عن غير المالك
   useEffect(() => {
@@ -146,7 +153,8 @@ export function SettlementView() {
         title="تصفية"
         subtitle={partner
           ? `تصفية حساب ${partner.name} — ${methodLabel(partner)}${
-            partner.suppliers.length ? ` على أصناف ${partner.suppliers[0].name}` : ' — لم يتم تحديد المورد'
+            isShipping ? ''
+              : partner.suppliers.length ? ` على أصناف ${partner.suppliers[0].name}` : ' — لم يتم تحديد المورد'
           }`
           : 'اختر اسماً'}
       />
@@ -175,7 +183,17 @@ export function SettlementView() {
           {tab === 'settlement' && (
             <>
               {/* البطاقات تتبع طريقة التصفية: الحقل غير الخاص بالطريقة لا يظهر */}
-              {isFixed ? (
+              {isShipping ? (
+                <StatsGrid columns={3}>
+                  <StatCard
+                    label={`إجمالي نصيب ${partner.name} (${partner.shippingPercent}%)`}
+                    value={EGP(data.shippingTotals?.share ?? 0)}
+                    variant={(data.shippingTotals?.share ?? 0) < 0 ? 'debit' : 'accent'}
+                  />
+                  <StatCard label="صافي ربح العربيات" value={EGP(data.shippingTotals?.profit ?? 0)} />
+                  <StatCard label="عدد العربيات" value={QTY(data.shippingTotals?.vehicles ?? 0)} variant="blue" />
+                </StatsGrid>
+              ) : isFixed ? (
                 <StatsGrid columns={3}>
                   <StatCard
                     label={`إجمالي مستحق ${partner.name}`}
@@ -205,6 +223,15 @@ export function SettlementView() {
                     variant="blue"
                   />
                 </StatsGrid>
+              )}
+
+              {isShipping && (data.shippingTotals?.notComputed ?? 0) > 0 && (
+                <div className="card" style={{ padding: 10, marginTop: 10, borderColor: 'var(--debit)' }}>
+                  <span style={{ fontSize: 12, color: 'var(--debit)', fontWeight: 700 }}>
+                    تنبيه: {data.shippingTotals?.notComputed} عربية غير محسوبة وغير داخلة في الإجمالي، لأن على
+                    فاتورتها بنود شحن غير مربوطة بعربية. اربط البنود من كشف العربية.
+                  </span>
+                </div>
               )}
 
               {!isFixed && (data.totals?.trucksNotComputed ?? 0) > 0 && (
@@ -258,7 +285,11 @@ export function SettlementView() {
                 </div>
               )}
 
-              {sub === 'invoices' && (isFixed
+              {sub === 'shipping' && isShipping && (
+                <ShippingTable vehicles={data.shipping ?? []} totals={data.shippingTotals} partner={partner} />
+              )}
+              {sub === 'pickShipping' && isShipping && isAdmin && <ShippingPicker key={partner.id} partner={partner} />}
+              {sub === 'invoices' && !isShipping && (isFixed
                 ? <FixedPanel key={partner.id} partner={partner} />
                 : (
                   <VehiclesTable

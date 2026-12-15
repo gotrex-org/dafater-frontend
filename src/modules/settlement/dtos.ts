@@ -7,7 +7,7 @@
  */
 
 /** CAPITAL = برأس المال · FIXED = تصفية ثابتة (مبلغ للوحدة) */
-export type ShareBasis = 'CAPITAL' | 'FIXED';
+export type ShareBasis = 'CAPITAL' | 'FIXED' | 'SHIPPING';
 
 export interface Partner {
   id: string;
@@ -17,6 +17,8 @@ export interface Partner {
   capital: number;
   /** مصروف تشغيل لكل كرتونة. 0 = مفيش خصم. */
   cartonExpense: number;
+  /** تصفية شحن: نسبته من صافي ربح كل عربية (0–100) */
+  shippingPercent: number;
   active: boolean;
   note: string | null;
   /** الموردين اللي أصنافهم بتتحسب له. فاضية = كل أصناف الفاتورة. */
@@ -160,6 +162,9 @@ export interface SettlementOverview {
   partner: Partner;
   totals: CapitalTotals | null;
   fixedTotals: FixedTotals | null;
+  /** تصفية شحن فقط */
+  shippingTotals?: ShippingTotals | null;
+  shipping?: ShippingVehicle[];
   /** الأصناف ومستحق كل صنف — في التصفية الثابتة فقط */
   fixed: FixedItem[] | null;
   supplierAccount: SupplierAccount | null;
@@ -233,6 +238,7 @@ export interface PartnerUpsertDto {
   shareBasis?: ShareBasis;
   capital?: number;
   cartonExpense?: number;
+  shippingPercent?: number;
   /** قايمة فاضية = كل الأصناف */
   supplierIds?: string[];
   userId?: string | null;
@@ -490,4 +496,41 @@ export interface TruckCandidate {
   qty: number;
   value: number;
   selected: boolean;
+}
+
+// ------------------------------ تصفية الشحن ------------------------------
+
+/** عربية (كشف عربية) في تصفية الشحن: ربحها زي «تكاليف الشحن» في كشف العربية. */
+export interface ShippingVehicle {
+  /** uid كشف العربية */
+  id: string;
+  no: string;
+  date: string;
+  vehicleNo: string | null;
+  trailerNo: string | null;
+  vehicleLabel: string | null;
+  driverName: string | null;
+  clientName: string | null;
+  invoiceNo: string | null;
+  /** بنود الشحن على العملاء */
+  revenue: number;
+  /** الإيجار والجمرك والتحميل والشفتنة والناولون */
+  costs: number;
+  /** null = غير محسوبة (بنود شحن غير مربوطة بعربية) */
+  profit: number | null;
+  percent: number;
+  share: number | null;
+  unassigned: number;
+  computable: boolean;
+  /** في شاشة الاختيار فقط */
+  selected?: boolean;
+}
+
+export interface ShippingTotals {
+  capital: number;
+  percent: number;
+  profit: number;
+  share: number;
+  vehicles: number;
+  notComputed: number;
 }
