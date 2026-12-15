@@ -7,7 +7,7 @@
  */
 
 /** CAPITAL = برأس المال · FIXED = تصفية ثابتة (مبلغ للوحدة) */
-export type ShareBasis = 'CAPITAL' | 'FIXED' | 'SHIPPING';
+export type ShareBasis = 'CAPITAL' | 'FIXED';
 
 export interface Partner {
   id: string;
@@ -17,7 +17,7 @@ export interface Partner {
   capital: number;
   /** مصروف تشغيل لكل كرتونة. 0 = مفيش خصم. */
   cartonExpense: number;
-  /** تصفية شحن: نسبته من صافي ربح كل عربية (0–100) */
+  /** تصفية الشحن (خيار مع أي طريقة): نسبته من صافي ربح كل عربية. 0 = غير مفعلة */
   shippingPercent: number;
   active: boolean;
   note: string | null;

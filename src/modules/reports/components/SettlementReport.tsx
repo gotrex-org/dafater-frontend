@@ -47,7 +47,7 @@ export function SettlementReportSection() {
                     {data.rows.map((r) => (
                       <tr key={r.id} style={!r.active ? { opacity: 0.6 } : undefined}>
                         <td><b>{r.name}</b></td>
-                        <td className="muted">{r.shareBasis === 'FIXED' ? 'تصفية ثابتة' : r.shareBasis === 'SHIPPING' ? 'تصفية شحن' : 'برأس المال'}</td>
+                        <td className="muted">{r.shareBasis === 'FIXED' ? 'تصفية ثابتة' : 'برأس المال'}</td>
                         <td className="num">{EGP(r.capital)}</td>
                         <td className="num cre">{EGP(r.dues)}</td>
                         <td className="num deb">{EGP(r.paid)}</td>

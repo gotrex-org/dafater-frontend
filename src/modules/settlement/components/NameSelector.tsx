@@ -7,11 +7,9 @@ import type { Partner } from '../dtos';
 
 /** ملخص طريقة التصفية كما تظهر على البطاقة. */
 export function methodLabel(p: Partner) {
-  return p.shareBasis === 'FIXED'
-    ? 'تصفية ثابتة'
-    : p.shareBasis === 'SHIPPING'
-      ? `تصفية شحن ${p.shippingPercent ?? 0}%`
-      : `رأس مال ${EGP(p.capital)}`;
+  const base = p.shareBasis === 'FIXED' ? 'تصفية ثابتة' : `رأس مال ${EGP(p.capital)}`;
+  // تصفية الشحن خيار إضافي مع أي طريقة
+  return p.shippingPercent > 0 ? `${base} + شحن ${p.shippingPercent}%` : base;
 }
 
 /**

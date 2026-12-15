@@ -62,7 +62,8 @@ export function SettlementView() {
 
   const hasSupplier = !!partner?.suppliers.length;
   const isFixed = partner?.shareBasis === 'FIXED';
-  const isShipping = partner?.shareBasis === 'SHIPPING';
+  // تصفية الشحن: خيار إضافي مع أي طريقة (نسبة > 0)
+  const isShipping = (partner?.shippingPercent ?? 0) > 0;
 
   // إعدادات التصفية للمالك فقط — صاحب الاسم يرى تصفيته وكشف حسابه
   const tabs: { value: Tab; label: string }[] = [
@@ -73,11 +74,8 @@ export function SettlementView() {
 
   // أقسام تاب التصفية تتبع الطريقة والصلاحية: قوائم الأسعار والإيداعات لا
   // معنى لها بدون مورد، والتصفية الثابتة لا تقرأ من قوائم الأسعار أصلاً
-  // تصفية الشحن: عربيات (كشوف عربيات) بس — مفيش فواتير ولا مورد ولا قوائم أسعار
-  const subs: { value: Sub; label: string }[] = isShipping ? [
-    { value: 'shipping', label: 'العربيات' },
-    ...(isAdmin ? [{ value: 'pickShipping' as Sub, label: 'اختيار العربيات' }] : []),
-  ] : [
+  // تصفية الشحن (لو مفعّلة) بتضيف قسمين بعد أقسام الطريقة: «عربيات الشحن» و«اختيار عربيات الشحن»
+  const subs: { value: Sub; label: string }[] = [
     { value: 'invoices', label: isFixed ? 'الأصناف' : 'الفواتير' },
     // التصفية الثابتة: صاحب الاسم يختار الأصناف بنفسه وتنتظر موافقة المالك
     ...(isFixed ? [{ value: 'pick' as Sub, label: 'اختيار الأصناف' }]
@@ -87,6 +85,8 @@ export function SettlementView() {
     ...(!isFixed && isAdmin ? [{ value: 'pickTrucks' as Sub, label: 'اختيار العربيات' }] : []),
     ...(hasSupplier && !isFixed ? [{ value: 'prices' as Sub, label: 'قوائم أسعار المورد' }] : []),
     ...(hasSupplier && isAdmin ? [{ value: 'supplier' as Sub, label: 'الإيداعات والرصيد' }] : []),
+    ...(isShipping ? [{ value: 'shipping' as Sub, label: 'عربيات الشحن' }] : []),
+    ...(isShipping && isAdmin ? [{ value: 'pickShipping' as Sub, label: 'اختيار عربيات الشحن' }] : []),
   ];
   const subAvailable = subs.some((s) => s.value === sub);
 
@@ -153,8 +153,7 @@ export function SettlementView() {
         title="تصفية"
         subtitle={partner
           ? `تصفية حساب ${partner.name} — ${methodLabel(partner)}${
-            isShipping ? ''
-              : partner.suppliers.length ? ` على أصناف ${partner.suppliers[0].name}` : ' — لم يتم تحديد المورد'
+            partner.suppliers.length ? ` على أصناف ${partner.suppliers[0].name}` : ' — لم يتم تحديد المورد'
           }`
           : 'اختر اسماً'}
       />
@@ -183,17 +182,7 @@ export function SettlementView() {
           {tab === 'settlement' && (
             <>
               {/* البطاقات تتبع طريقة التصفية: الحقل غير الخاص بالطريقة لا يظهر */}
-              {isShipping ? (
-                <StatsGrid columns={3}>
-                  <StatCard
-                    label={`إجمالي نصيب ${partner.name} (${partner.shippingPercent}%)`}
-                    value={EGP(data.shippingTotals?.share ?? 0)}
-                    variant={(data.shippingTotals?.share ?? 0) < 0 ? 'debit' : 'accent'}
-                  />
-                  <StatCard label="صافي ربح العربيات" value={EGP(data.shippingTotals?.profit ?? 0)} />
-                  <StatCard label="عدد العربيات" value={QTY(data.shippingTotals?.vehicles ?? 0)} variant="blue" />
-                </StatsGrid>
-              ) : isFixed ? (
+              {isFixed ? (
                 <StatsGrid columns={3}>
                   <StatCard
                     label={`إجمالي مستحق ${partner.name}`}
@@ -223,6 +212,21 @@ export function SettlementView() {
                     variant="blue"
                   />
                 </StatsGrid>
+              )}
+
+              {/* تصفية الشحن (خيار إضافي): بطاقات منفصلة جنب بطاقات الطريقة */}
+              {isShipping && (
+                <div style={{ marginTop: 10 }}>
+                  <StatsGrid columns={3}>
+                    <StatCard
+                      label={`نصيب ${partner.name} من الشحن (${partner.shippingPercent}%)`}
+                      value={EGP(data.shippingTotals?.share ?? 0)}
+                      variant={(data.shippingTotals?.share ?? 0) < 0 ? 'debit' : 'accent'}
+                    />
+                    <StatCard label="صافي ربح عربيات الشحن" value={EGP(data.shippingTotals?.profit ?? 0)} />
+                    <StatCard label="عدد عربيات الشحن" value={QTY(data.shippingTotals?.vehicles ?? 0)} variant="blue" />
+                  </StatsGrid>
+                </div>
               )}
 
               {isShipping && (data.shippingTotals?.notComputed ?? 0) > 0 && (
@@ -289,7 +293,7 @@ export function SettlementView() {
                 <ShippingTable vehicles={data.shipping ?? []} totals={data.shippingTotals} partner={partner} />
               )}
               {sub === 'pickShipping' && isShipping && isAdmin && <ShippingPicker key={partner.id} partner={partner} />}
-              {sub === 'invoices' && !isShipping && (isFixed
+              {sub === 'invoices' && (isFixed
                 ? <FixedPanel key={partner.id} partner={partner} />
                 : (
                   <VehiclesTable

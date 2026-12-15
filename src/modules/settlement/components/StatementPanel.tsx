@@ -30,9 +30,9 @@ export function StatementPanel({ partner, hideCards = false }: { partner: Partne
   if (isLoading || !data) return <Spinner />;
 
   const byCapital = partner.shareBasis === 'CAPITAL';
-  const byShipping = partner.shareBasis === 'SHIPPING';
-  // النصيب (ممكن يبقى خسارة) — برأس المال من الفواتير، وتصفية الشحن من العربيات
-  const byShare = byCapital || byShipping;
+  const byShipping = partner.shippingPercent > 0;
+  // برأس المال: نصيب من الفواتير. تصفية الشحن خيار إضافي: سطور «شحن — عربية» جنبها
+  const byShare = byCapital;
 
   return (
     <>
@@ -50,7 +50,8 @@ export function StatementPanel({ partner, hideCards = false }: { partner: Partne
           </StatsGrid>
 
           <div className="muted" style={{ fontSize: 12, margin: '6px 2px 10px' }}>
-            {byCapital ? 'كل سطر نصيب من صافي ربح فاتورة بنسبة رأس المال. ' : byShipping ? `كل سطر نصيب من صافي ربح عربية بنسبة ${partner.shippingPercent}%. ` : ''}
+            {byCapital ? 'كل سطر نصيب من صافي ربح فاتورة بنسبة رأس المال. ' : ''}
+            {byShipping ? `سطور «شحن» نصيب من صافي ربح عربية بنسبة ${partner.shippingPercent}%. ` : ''}
             الرصيد = المدفوعات + {byShare ? 'النصيب' : 'التصفية'} − السحب. المدفوعات تدخل الخزنة والسحب يخرج
             منها، وكلاهما في أرصدة الحسابات.
           </div>
@@ -74,11 +75,10 @@ export function StatementPanel({ partner, hideCards = false }: { partner: Partne
         <div className="card" style={{ padding: 16 }}>
           <b>لا توجد حركات في كشف حساب {partner.name} حتى الآن.</b>
           <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
-            {byShipping
-              ? 'تظهر الحركات بعد اختيار العربيات، أو تسجيل مدفوعات أو سحب.'
-              : byCapital
+            {byCapital
               ? 'تظهر الحركات بعد اختيار الفواتير وتسعير أصنافها من قوائم أسعار المورد.'
               : 'تظهر الحركات بعد تصفية الأصناف، أو تسجيل مدفوعات أو سحب.'}
+            {byShipping ? ' وكذلك بعد اختيار عربيات الشحن.' : ''}
           </div>
         </div>
       ) : (

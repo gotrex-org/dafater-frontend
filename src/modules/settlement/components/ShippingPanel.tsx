@@ -35,9 +35,9 @@ export function ShippingTable(
   if (!vehicles.length) {
     return (
       <div className="card" style={{ padding: 16 }}>
-        <b>لا توجد عربيات في تصفية {partner.name} حتى الآن.</b>
+        <b>لا توجد عربيات شحن في تصفية {partner.name} حتى الآن.</b>
         <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
-          يحدد المالك العربيات من «اختيار العربيات»، ثم يُحسب نصيبه من ربح كل عربية.
+          يحدد المالك العربيات من «اختيار عربيات الشحن»، ثم يُحسب نصيبه من ربح كل عربية.
         </div>
       </div>
     );
