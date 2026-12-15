@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { EGP, fmtDate } from '@/lib/format';
+import { EGP, fmtDate, fmtDateTime } from '@/lib/format';
 import { useTableState } from '@/lib/useTableState';
 import { useAuth } from '@/lib/auth';
 import { PageTitle, DataTable, StatsGrid, StatCard, CollapsibleSection, MoneyInput, type Column } from '@/components/common';
@@ -120,7 +120,18 @@ export function TreasuryView() {
   };
 
   const moveCols: Column<TreasuryMovement>[] = [
-    { header: 'التاريخ', cell: (m) => fmtDate(m.date) },
+    // الحركات مترتبة بوقت الإدخال. تاريخ الحركة بيتعلّم لو مختلف عن يوم الإدخال
+    // (حركة اتسجلت بتاريخ قديم أو مقدّم).
+    { header: 'وقت الإدخال', cell: (m) => (m.createdAt ? fmtDateTime(m.createdAt) : '—'), className: 'muted' },
+    {
+      header: 'تاريخ الحركة',
+      cell: (m) => {
+        const differs = !!m.createdAt && m.date.slice(0, 10) !== new Date(m.createdAt).toLocaleDateString('en-CA');
+        return differs
+          ? <b style={{ color: 'var(--warn, #b45309)' }} title="تاريخ الحركة مختلف عن يوم الإدخال">{fmtDate(m.date)}</b>
+          : fmtDate(m.date);
+      },
+    },
     { header: 'النوع', cell: (m) => m.type },
     { header: 'النشاط', cell: (m) => <ActivityBadge activity={m.activity} pct={m.shippingPct} /> },
     { header: 'المستخدم', cell: (m) => m.createdBy?.name ? <b style={{ color: colorFor(m.createdBy.name) }}>{m.createdBy.name}</b> : <span className="muted">—</span> },
