@@ -17,8 +17,8 @@ export interface Partner {
   capital: number;
   /** مصروف تشغيل لكل كرتونة. 0 = مفيش خصم. */
   cartonExpense: number;
-  /** تصفية الشحن (خيار مع أي طريقة): نسبته من صافي ربح كل عربية. 0 = غير مفعلة */
-  shippingPercent: number;
+  /** تصفية الشحن (خيار مع أي طريقة): عربيات بمبلغ نقدي لكل عربية، زي الأصناف */
+  shippingEnabled: boolean;
   active: boolean;
   note: string | null;
   /** الموردين اللي أصنافهم بتتحسب له. فاضية = كل أصناف الفاتورة. */
@@ -238,7 +238,7 @@ export interface PartnerUpsertDto {
   shareBasis?: ShareBasis;
   capital?: number;
   cartonExpense?: number;
-  shippingPercent?: number;
+  shippingEnabled?: boolean;
   /** قايمة فاضية = كل الأصناف */
   supplierIds?: string[];
   userId?: string | null;
@@ -298,6 +298,8 @@ export interface PostingDetail {
   note: string | null;
   total: number;
   items: FixedItem[];
+  /** عربيات الشحن في الترحيل */
+  vehicles?: ShippingVehicle[];
 }
 
 export interface ItemSearchInvoice {
@@ -500,7 +502,10 @@ export interface TruckCandidate {
 
 // ------------------------------ تصفية الشحن ------------------------------
 
-/** عربية (كشف عربية) في تصفية الشحن: ربحها زي «تكاليف الشحن» في كشف العربية. */
+/**
+ * عربية (كشف عربية) في تصفية الشحن — زي الصنف في التصفية الثابتة: اختيار، موافقة
+ * المالك بكتابة المبلغ النقدي، ثم ترحيل لكشف الحساب.
+ */
 export interface ShippingVehicle {
   /** uid كشف العربية */
   id: string;
@@ -512,25 +517,39 @@ export interface ShippingVehicle {
   driverName: string | null;
   clientName: string | null;
   invoiceNo: string | null;
-  /** بنود الشحن على العملاء */
-  revenue: number;
-  /** الإيجار والجمرك والتحميل والشفتنة والناولون */
-  costs: number;
-  /** null = غير محسوبة (بنود شحن غير مربوطة بعربية) */
+  approved: boolean;
+  /** اتكتب لها مبلغ — جاهزة للترحيل */
+  priced: boolean;
+  posted: boolean;
+  posting: { id: string; no: number; date: string } | null;
+  /** المبلغ النقدي للعربية (المرحّل مثبّت) */
+  amount: number | null;
+  /** ربح العربية من كشفها — للمالك بس، للمعلومة */
   profit: number | null;
-  percent: number;
-  share: number | null;
-  unassigned: number;
-  computable: boolean;
-  /** في شاشة الاختيار فقط */
-  selected?: boolean;
+}
+
+/** كشف عربية في «اختيار عربيات الشحن». */
+export interface ShippingCandidate {
+  id: string;
+  no: string;
+  date: string;
+  vehicleNo: string | null;
+  trailerNo: string | null;
+  vehicleLabel: string | null;
+  driverName: string | null;
+  clientName: string | null;
+  invoiceNo: string | null;
+  selected: boolean;
+  approved: boolean;
+  profit: number | null;
 }
 
 export interface ShippingTotals {
-  capital: number;
-  percent: number;
-  profit: number;
-  share: number;
+  /** المرحّل لكشف الحساب */
+  due: number;
+  unposted: number;
+  unpostedCount: number;
   vehicles: number;
-  notComputed: number;
+  needsAmount: number;
+  pending: number;
 }

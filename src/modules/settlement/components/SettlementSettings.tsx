@@ -48,8 +48,7 @@ export function SettlementSettings({ partner }: { partner: Partner }) {
   const [basis, setBasis] = useState<ShareBasis>(partner.shareBasis);
   const [capital, setCapital] = useState(String(partner.capital || ''));
   // تصفية الشحن: خيار إضافي مع أي طريقة — مفعّلة لما النسبة أكبر من صفر
-  const [useShipping, setUseShipping] = useState(partner.shippingPercent > 0);
-  const [shipPct, setShipPct] = useState(String(partner.shippingPercent || ''));
+  const [useShipping, setUseShipping] = useState(partner.shippingEnabled);
 
   // الخانات الاختيارية: مفعّلة إذا كانت لها قيمة محفوظة
   const [useSupplier, setUseSupplier] = useState(partner.suppliers.length > 0);
@@ -70,8 +69,6 @@ export function SettlementSettings({ partner }: { partner: Partner }) {
 
   const save = () => {
     if (!name.trim()) return setError('اكتب الاسم');
-    const pct = Number(shipPct) || 0;
-    if (useShipping && !(pct > 0 && pct <= 100)) return setError('اكتب نسبة الشحن من 1 إلى 100');
     setError('');
     update.mutate(
       {
@@ -84,8 +81,8 @@ export function SettlementSettings({ partner }: { partner: Partner }) {
           capital: Number(capital) || 0,
           supplierIds: useSupplier && supplierId ? [supplierId] : [],
           cartonExpense: useCarton ? Number(carton) || 0 : 0,
-          // إلغاء الخيار = نسبة صفر (العربيات المختارة بتفضل محفوظة، وسطورها بتتشال من حسابه)
-          shippingPercent: useShipping ? pct : 0,
+          // إلغاء الخيار: العربيات المختارة بتفضل محفوظة، وسطورها بتتشال من حسابه
+          shippingEnabled: useShipping,
           userId: useUser && userId ? userId : null,
           note: note || undefined,
           active,
@@ -148,16 +145,11 @@ export function SettlementSettings({ partner }: { partner: Partner }) {
           </div>
         </Toggle>
 
-        {/* تصفية الشحن: نسبة من ربح كل عربية — مع أي طريقة */}
-        <Toggle on={useShipping} onChange={setUseShipping} label="تصفية شحن (نسبة من ربح العربيات)">
-          <input
-            type="number" min={0} max={100} step="0.01" inputMode="decimal"
-            value={shipPct} onChange={(e) => setShipPct(e.target.value)} placeholder={`نسبة ${who} — مثلاً 30`}
-          />
-          <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
-            نصيب {who} من كل عربية = صافي ربحها × النسبة، والخسارة عليه بنفس النسبة. صافي الربح نفس كشف
-            العربية: بنود الشحن على العملاء − (الإيجار + الجمرك والتخليص + التحميل والشفتنة + الناولون).
-            العربيات تُحدد من «اختيار عربيات الشحن».
+        {/* تصفية الشحن: عربيات بمبلغ نقدي لكل عربية زي الأصناف — مع أي طريقة */}
+        <Toggle on={useShipping} onChange={setUseShipping} label="تصفية شحن (مبلغ لكل عربية)">
+          <div className="muted" style={{ fontSize: 11 }}>
+            زي الأصناف: تُختار العربيات من «اختيار عربيات الشحن»، ويكتب المالك المبلغ لكل عربية، ثم تُرحّل
+            لكشف حساب {who}. المبلغ يتخصم من صافي الأرباح والخسائر.
           </div>
         </Toggle>
 

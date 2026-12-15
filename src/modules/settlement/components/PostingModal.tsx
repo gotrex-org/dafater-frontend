@@ -4,6 +4,7 @@ import { EGP, QTY, fmtDate } from '@/lib/format';
 import { Spinner } from '@/components/common';
 import { useDeletePosting, usePosting, useSettlementAdmin } from '../hooks';
 import type { Partner } from '../dtos';
+import { shippingTitle } from './ShippingPanel';
 
 const NUM = { textAlign: 'center' as const, verticalAlign: 'top' as const };
 const WRAP = { whiteSpace: 'normal' as const, overflowWrap: 'anywhere' as const, verticalAlign: 'top' as const };
@@ -60,7 +61,7 @@ export function PostingModal({ partner, id, onClose }: { partner: Partner; id: s
                     </tr>
                   </thead>
                   <tbody>
-                    {data.items.map((v) => (
+                    {data.items.length > 0 && data.items.map((v) => (
                       <tr key={v.id}>
                         <td style={WRAP}><b>{v.productName}</b></td>
                         <td style={WRAP}>
@@ -79,9 +80,27 @@ export function PostingModal({ partner, id, onClose }: { partner: Partner; id: s
                       </tr>
                     ))}
                   </tbody>
+                  <tbody>
+                    {/* عربيات الشحن في نفس الترحيل — مبلغ لكل عربية */}
+                    {(data.vehicles ?? []).map((v) => (
+                      <tr key={`v-${v.id}`}>
+                        <td style={WRAP}><b>شحن — {shippingTitle(v)}</b></td>
+                        <td style={WRAP}>
+                          كشف #{v.no}
+                          <div className="muted" style={{ fontSize: 11 }}>{fmtDate(v.date)} — {v.clientName || '—'}</div>
+                        </td>
+                        <td className="num" style={NUM}>—</td>
+                        {isAdmin && <td className="num" style={NUM}>—</td>}
+                        {isAdmin && <td className="num" style={NUM}>—</td>}
+                        <td className="num" style={NUM}><b>{EGP(v.amount ?? 0)}</b></td>
+                      </tr>
+                    ))}
+                  </tbody>
                   <tfoot>
                     <tr>
-                      <th colSpan={isAdmin ? 5 : 3}>الإجمالي ({data.items.length} صنف)</th>
+                      <th colSpan={isAdmin ? 5 : 3}>
+                        الإجمالي ({[data.items.length ? `${data.items.length} صنف` : '', data.vehicles?.length ? `${data.vehicles.length} عربية شحن` : ''].filter(Boolean).join(' · ')})
+                      </th>
                       <th className="num" style={NUM}>{EGP(data.total)}</th>
                     </tr>
                   </tfoot>

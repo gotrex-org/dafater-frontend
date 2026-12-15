@@ -48,7 +48,8 @@ export function FixedPanel({ partner }: { partner: Partner }) {
   const readyTotal = ready.reduce((s, v) => s + (v.amount ?? 0), 0);
 
   const doPost = () => {
-    if (!window.confirm(`ترحيل ${ready.length} صنف بإجمالي ${EGP(readyTotal)} لكشف حساب ${partner.name}؟ الأصناف المرحّلة لا تُرحّل مرة ثانية.`)) return;
+    const ship = partner.shippingEnabled ? ' وعربيات الشحن المسعّرة غير المرحّلة معها' : '';
+    if (!window.confirm(`ترحيل ${ready.length} صنف بإجمالي ${EGP(readyTotal)}${ship} لكشف حساب ${partner.name}؟ الأصناف المرحّلة لا تُرحّل مرة ثانية.`)) return;
     post.mutate({});
   };
 

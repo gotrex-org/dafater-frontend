@@ -15,7 +15,7 @@ import { NameSelector, methodLabel } from './NameSelector';
 import { FixedPanel, FixedPicker } from './FixedPanel';
 import { StatementPanel } from './StatementPanel';
 import { TruckDetailModal, TruckPicker, TrucksTable } from './TrucksPanel';
-import { ShippingPicker, ShippingTable } from './ShippingPanel';
+import { ShippingPanel, ShippingPicker } from './ShippingPanel';
 
 /** البار الأعلى: ثلاث تابات فقط. */
 type Tab = 'settlement' | 'statement' | 'settings';
@@ -63,7 +63,7 @@ export function SettlementView() {
   const hasSupplier = !!partner?.suppliers.length;
   const isFixed = partner?.shareBasis === 'FIXED';
   // تصفية الشحن: خيار إضافي مع أي طريقة (نسبة > 0)
-  const isShipping = (partner?.shippingPercent ?? 0) > 0;
+  const isShipping = !!partner?.shippingEnabled;
 
   // إعدادات التصفية للمالك فقط — صاحب الاسم يرى تصفيته وكشف حسابه
   const tabs: { value: Tab; label: string }[] = [
@@ -86,7 +86,7 @@ export function SettlementView() {
     ...(hasSupplier && !isFixed ? [{ value: 'prices' as Sub, label: 'قوائم أسعار المورد' }] : []),
     ...(hasSupplier && isAdmin ? [{ value: 'supplier' as Sub, label: 'الإيداعات والرصيد' }] : []),
     ...(isShipping ? [{ value: 'shipping' as Sub, label: 'عربيات الشحن' }] : []),
-    ...(isShipping && isAdmin ? [{ value: 'pickShipping' as Sub, label: 'اختيار عربيات الشحن' }] : []),
+    ...(isShipping ? [{ value: 'pickShipping' as Sub, label: 'اختيار عربيات الشحن' }] : []),
   ];
   const subAvailable = subs.some((s) => s.value === sub);
 
@@ -219,21 +219,29 @@ export function SettlementView() {
                 <div style={{ marginTop: 10 }}>
                   <StatsGrid columns={3}>
                     <StatCard
-                      label={`نصيب ${partner.name} من الشحن (${partner.shippingPercent}%)`}
-                      value={EGP(data.shippingTotals?.share ?? 0)}
-                      variant={(data.shippingTotals?.share ?? 0) < 0 ? 'debit' : 'accent'}
+                      label={`مستحق ${partner.name} من الشحن`}
+                      value={EGP(data.shippingTotals?.due ?? 0)}
+                      variant="accent"
                     />
-                    <StatCard label="صافي ربح عربيات الشحن" value={EGP(data.shippingTotals?.profit ?? 0)} />
+                    <StatCard label="مسعّر ولم يُرحّل" value={EGP(data.shippingTotals?.unposted ?? 0)} />
                     <StatCard label="عدد عربيات الشحن" value={QTY(data.shippingTotals?.vehicles ?? 0)} variant="blue" />
                   </StatsGrid>
                 </div>
               )}
 
-              {isShipping && (data.shippingTotals?.notComputed ?? 0) > 0 && (
+              {isShipping && (data.shippingTotals?.unpostedCount ?? 0) > 0 && (
+                <div className="card" style={{ padding: 10, marginTop: 10, borderColor: 'var(--accent)' }}>
+                  <span style={{ fontSize: 12, fontWeight: 700 }}>
+                    {data.shippingTotals?.unpostedCount} عربية شحن مسعّرة بإجمالي {EGP(data.shippingTotals?.unposted ?? 0)} لم
+                    تُرحّل لكشف الحساب بعد. رحّلها من «عربيات الشحن» ← «ترحيل لكشف الحساب».
+                  </span>
+                </div>
+              )}
+
+              {isShipping && (data.shippingTotals?.needsAmount ?? 0) > 0 && (
                 <div className="card" style={{ padding: 10, marginTop: 10, borderColor: 'var(--debit)' }}>
-                  <span style={{ fontSize: 12, color: 'var(--debit)', fontWeight: 700 }}>
-                    تنبيه: {data.shippingTotals?.notComputed} عربية غير محسوبة وغير داخلة في الإجمالي، لأن على
-                    فاتورتها بنود شحن غير مربوطة بعربية. اربط البنود من كشف العربية.
+                  <span style={{ fontSize: 12, color: 'var(--debit)' }}>
+                    تنبيه: {data.shippingTotals?.needsAmount} عربية شحن بدون مبلغ، فهي غير محسوبة.
                   </span>
                 </div>
               )}
@@ -290,9 +298,9 @@ export function SettlementView() {
               )}
 
               {sub === 'shipping' && isShipping && (
-                <ShippingTable vehicles={data.shipping ?? []} totals={data.shippingTotals} partner={partner} />
+                <ShippingPanel vehicles={data.shipping ?? []} partner={partner} />
               )}
-              {sub === 'pickShipping' && isShipping && isAdmin && <ShippingPicker key={partner.id} partner={partner} />}
+              {sub === 'pickShipping' && isShipping && <ShippingPicker key={partner.id} partner={partner} />}
               {sub === 'invoices' && (isFixed
                 ? <FixedPanel key={partner.id} partner={partner} />
                 : (
@@ -538,11 +546,12 @@ function SupplierAccountPanel({ account }: { account: SupplierAccount | null }) 
  */
 function PartnerUserView({ partner }: { partner: Partner }) {
   const isFixed = partner.shareBasis === 'FIXED';
-  const [tab, setTab] = useState<'statement' | 'add'>('statement');
+  const [tab, setTab] = useState<'statement' | 'add' | 'ship'>('statement');
   const { data: st } = useStatement(partner.id);
   const tabs = [
     { value: 'statement' as const, label: 'كشف الحساب' },
     ...(isFixed ? [{ value: 'add' as const, label: 'إدخال فواتير شراء' }] : []),
+    ...(partner.shippingEnabled ? [{ value: 'ship' as const, label: 'إدخال عربيات شحن' }] : []),
   ];
   const balance = st?.total ?? 0;
 
@@ -564,7 +573,9 @@ function PartnerUserView({ partner }: { partner: Partner }) {
       )}
 
       <div style={{ marginTop: 12 }}>
-        {tab === 'add' && isFixed
+        {tab === 'ship' && partner.shippingEnabled
+          ? <ShippingPicker key={partner.id} partner={partner} />
+          : tab === 'add' && isFixed
           ? <FixedPicker key={partner.id} partner={partner} />
           : <StatementPanel key={partner.id} partner={partner} hideCards />}
       </div>

@@ -2,7 +2,7 @@ import { api } from '@/lib/api';
 import type {
   CapitalMovementInput, CapitalState, CreatePriceListDto, FixedItem, ItemRef, ItemSearchInvoice, Partner, PostingDetail, PartnerUpsertDto,
   PaymentInput, PaymentsState, PriceList, SettlementOverview, SettlementReport, Statement, SupplierProduct,
-  UpdatePriceListDto, UpdateVehicleDto, Vehicle, VehicleDetail, TruckCandidate, TruckDetail, ShippingVehicle,
+  UpdatePriceListDto, UpdateVehicleDto, Vehicle, VehicleDetail, TruckCandidate, TruckDetail, ShippingCandidate,
 } from './dtos';
 
 const BASE = '/settlement';
@@ -75,7 +75,8 @@ export const settlementApi = {
   addTrucks: (p: string, invoiceIds: string[]) => api.post(`${BASE}/${p}/trucks`, { invoiceIds }),
   removeTruck: (p: string, id: string) => api.del<void>(`${BASE}/${p}/trucks/${id}`),
   // تصفية الشحن: كشوف العربيات
-  shippingCandidates: (p: string) => api.get<ShippingVehicle[]>(`${BASE}/${p}/shipping/candidates`),
+  shippingCandidates: (p: string) => api.get<ShippingCandidate[]>(`${BASE}/${p}/shipping/candidates`),
   addShipping: (p: string, manifestIds: string[]) => api.post(`${BASE}/${p}/shipping`, { manifestIds }),
   removeShipping: (p: string, id: string) => api.del<void>(`${BASE}/${p}/shipping/${id}`),
+  setShippingAmount: (p: string, id: string, amount: number) => api.put(`${BASE}/${p}/shipping/${id}/amount`, { amount }),
 };

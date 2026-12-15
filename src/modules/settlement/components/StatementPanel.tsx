@@ -30,7 +30,7 @@ export function StatementPanel({ partner, hideCards = false }: { partner: Partne
   if (isLoading || !data) return <Spinner />;
 
   const byCapital = partner.shareBasis === 'CAPITAL';
-  const byShipping = partner.shippingPercent > 0;
+  const byShipping = partner.shippingEnabled;
   // برأس المال: نصيب من الفواتير. تصفية الشحن خيار إضافي: سطور «شحن — عربية» جنبها
   const byShare = byCapital;
 
@@ -51,7 +51,7 @@ export function StatementPanel({ partner, hideCards = false }: { partner: Partne
 
           <div className="muted" style={{ fontSize: 12, margin: '6px 2px 10px' }}>
             {byCapital ? 'كل سطر نصيب من صافي ربح فاتورة بنسبة رأس المال. ' : ''}
-            {byShipping ? `سطور «شحن» نصيب من صافي ربح عربية بنسبة ${partner.shippingPercent}%. ` : ''}
+            {byShipping ? 'عربيات الشحن تدخل مع الترحيل بمبلغ كل عربية. ' : ''}
             الرصيد = المدفوعات + {byShare ? 'النصيب' : 'التصفية'} − السحب. المدفوعات تدخل الخزنة والسحب يخرج
             منها، وكلاهما في أرصدة الحسابات.
           </div>

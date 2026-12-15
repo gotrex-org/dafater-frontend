@@ -357,3 +357,11 @@ export function useRemoveShipping(partnerId: string) {
     onSuccess: () => invalidateAll(qc),
   });
 }
+
+export function useSetShippingAmount(partnerId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, amount }: { id: string; amount: number }) => settlementApi.setShippingAmount(partnerId, id, amount),
+    onSuccess: () => invalidateAll(qc),
+  });
+}
