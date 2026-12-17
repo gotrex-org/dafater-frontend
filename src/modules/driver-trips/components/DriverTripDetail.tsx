@@ -227,33 +227,66 @@ export function DriverTripDetail({ trip, onBack }: Props) {
   };
 
   const typeLabel: Record<string, string> = { freight: 'ناولون', delay: 'عطلة', tea: 'شاي', weightDiff: 'فرق وزن', advance: 'سلفة' };
-  const payRow = (p: DriverTrip['payments'][number]) => (
-    <div key={p.id} className="tp-row">
-      <span className="tp-d">{fmtDate(p.date)}</span>
-      <span className="tp-t">
-        {typeLabel[p.paymentType] ?? 'دفعة'}
-        {p.paymentType === 'tea' && <span className="muted"> (لا يُخصم من الناولون)</span>}
-        {p.paymentType === 'advance' && <span className="muted"> (تُخصم من العطلة)</span>}
-        {p.note && <span className="muted"> · {p.note}</span>}
-      </span>
-      <span className="tp-m num">{EGP(p.amount)}</span>
-      <button
-        className="tp-x" aria-label="حذف الدفعة" disabled={deletePayment.isPending}
-        onClick={() => { if (window.confirm('حذف هذه الدفعة؟')) deletePayment.mutate({ tripId: trip.id, payId: p.id }); }}
-      >×</button>
+  // ─── نفس شكل كشف السائق: كارت بيانات بخانتين جنب بعض، وتحته جداول الدفعات ──
+  const delBtn = (p: DriverTrip['payments'][number]) => (
+    <button
+      className="tp-x" aria-label="حذف الدفعة" disabled={deletePayment.isPending}
+      onClick={() => { if (window.confirm('حذف هذه الدفعة؟')) deletePayment.mutate({ tripId: trip.id, payId: p.id }); }}
+    >×</button>
+  );
+  /** جدول دفعات قسم: التاريخ · النوع · ملاحظة · المبلغ، وتحته سطور الإجمالي. */
+  const payTable = (pays: DriverTrip['payments'], totals: [string, number, boolean?][]) => (
+    <div className="tbl-wrap tp-frame">
+      <table>
+        <thead>
+          <tr>
+            <th style={{ width: 110 }}>التاريخ</th>
+            <th style={{ width: 120 }}>النوع</th>
+            <th>البيان</th>
+            <th className="num" style={{ width: 140 }}>المبلغ</th>
+            <th className="no-print" style={{ width: 36 }} />
+          </tr>
+        </thead>
+        <tbody>
+          {pays.map((p) => (
+            <tr key={p.id}>
+              <td className="num">{fmtDate(p.date)}</td>
+              <td>{typeLabel[p.paymentType] ?? 'دفعة'}</td>
+              <td>
+                {p.paymentType === 'tea' && <span className="muted">لا يُخصم من الناولون </span>}
+                {p.paymentType === 'advance' && <span className="muted">تُخصم من العطلة </span>}
+                {p.note}
+              </td>
+              <td className="num">{EGP(p.amount)}</td>
+              <td className="no-print">{delBtn(p)}</td>
+            </tr>
+          ))}
+          {pays.length === 0 && <tr><td colSpan={5} className="empty">لا توجد دفعات بعد</td></tr>}
+          {totals.map(([label, value, colored]) => (
+            <tr key={label} className="mf-total">
+              <td colSpan={3}><b>{label}</b></td>
+              <td className="num">
+                <b style={colored ? { color: value > 0 ? 'var(--debit)' : 'var(--credit)' } : undefined}>{EGP(value)}</b>
+              </td>
+              <td className="no-print" />
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
-  const sectionFoot = (actions: ReactNode, label: string, value: number) => (
-    <div className="tp-foot">
-      {actions}
-      <span style={{ flex: 1 }} />
-      <span className="muted">{label}&nbsp;</span>
-      <b className="num" style={{ color: value > 0 ? 'var(--debit)' : 'var(--credit)', fontSize: 16 }}>{EGP(value)}</b>
+  const secTitle = (t: string, sub?: ReactNode) => (
+    <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', margin: '18px 0 8px' }}>
+      <b style={{ fontSize: 15 }}>{t}</b>
+      {sub && <span className="muted" style={{ fontSize: 13 }}>{sub}</span>}
     </div>
+  );
+  const actions = (children: ReactNode) => (
+    <div className="no-print" style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 8 }}>{children}</div>
   );
 
   const payForm = showPayForm && (
-    <div className="tp-form">
+    <div className="tp-form no-print">
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <Field label="التاريخ"><input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} style={{ maxWidth: 160 }} /></Field>
         <Field label="النوع">
@@ -286,23 +319,27 @@ export function DriverTripDetail({ trip, onBack }: Props) {
     </div>
   );
 
+  // خانة في كارت البيانات: الاسم والقيمة، خانتين جنب بعض زي «بيانات السائق»
+  const infoRow = (label: string, value: ReactNode) => (
+    <div key={label} className="mf-info"><span className="mf-info-l">{label}</span><span className="mf-info-v">{value}</span></div>
+  );
+
   return (
-    <div>
+    <>
       <div className="toolbar no-print">
         <button className="btn btn-ghost btn-sm" onClick={onBack}>→ رجوع</button>
-        <span style={{ flex: 1 }} />
-        {!showEdit && <button className="tp-link" onClick={openEdit}>تعديل</button>}
-        <button className="tp-link" onClick={() => window.print()}>طباعة</button>
+        {!showEdit && <button className="btn btn-ghost btn-sm" onClick={openEdit}>تعديل</button>}
+        <button className="btn btn-primary btn-sm sp" onClick={() => window.print()}>🖨 طباعة</button>
       </div>
 
-      <div className="card tp-card">
-        <div>
-          <div style={{ fontSize: 24, fontWeight: 800 }}>{trip.driverName}</div>
-          {phone && <div className="muted num" style={{ fontSize: 14.5 }}>{phone}</div>}
+      <div className="card" style={{ padding: 16, marginBottom: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
+          <b style={{ fontSize: 15 }}>بيانات الرحلة</b>
+          <span className="pill">{trip.trulyClosed ? 'مكتملة' : isClosed ? 'وصل' : 'في الطريق'}</span>
         </div>
 
         {showEdit ? (
-          <div>
+          <div className="no-print">
             <b style={{ fontSize: 14, display: 'block', marginBottom: 12 }}>تعديل بيانات الرحلة</b>
             <div className="form-grid">
               <Field label="اسم السائق"><input value={editName} onChange={(e) => setEditName(e.target.value)} /></Field>
@@ -327,33 +364,68 @@ export function DriverTripDetail({ trip, onBack }: Props) {
             </div>
           </div>
         ) : (
-          <div>
-            <div className="tp-info">
-              <b>العربية</b>
-              <span>
-                {[trip.vehicleLabel, trip.vehicleNo].filter(Boolean).join(' · ') || '—'}
-                {trip.trailerNo && <span className="muted" style={{ fontWeight: 400 }}> · مقطورة {trip.trailerNo}</span>}
-              </span>
+          <>
+            {/* بيانات الرحلة بنفس كارت «بيانات السائق» في كشف السائق */}
+            <div className="mf-grid" style={{ marginTop: 0 }}>
+                {infoRow('اسم السائق', trip.driverName)}
+                {driver?.nationalId && infoRow('الرقم القومي', driver.nationalId)}
+                {phone && infoRow('رقم الهاتف', phone)}
+                {infoRow('اسم العميل', trip.clientName)}
+                {trip.vehicleLabel && infoRow('مسمّى العربية', trip.vehicleLabel)}
+                {infoRow('رقم العربية', trip.vehicleNo || '—')}
+                {trip.trailerNo && infoRow('رقم المقطورة', trip.trailerNo)}
+                {infoRow('كشف العربية', (
+                  <span style={{ display: 'inline-flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
+                    {trip.manifest
+                      ? <button className="tp-doc" onClick={() => setOpenRec({ entity: 'manifests', uid: trip.manifest!.uid })}>#{trip.manifest.no}</button>
+                      : <span className="mt-status st-unlinked" style={{ fontSize: 11 }}>غير مربوط</span>}
+                    <button className="tp-small no-print" onClick={() => { setLinking((v) => !v); setLinkErr(''); }}>{linking ? 'إلغاء' : trip.manifest ? 'تغيير' : 'ربط'}</button>
+                  </span>
+                ))}
+                {infoRow('الفاتورة', (
+                  <span style={{ display: 'inline-flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
+                    {doc
+                      ? <button className="tp-doc" onClick={() => setOpenRec({ entity: doc.entity, uid: doc.uid })}>{doc.label}</button>
+                      : <span className="mt-status st-unlinked" style={{ fontSize: 11 }}>غير مربوطة</span>}
+                    <button className="tp-small no-print" onClick={() => setPickingInvoice((v) => !v)}>{pickingInvoice ? 'إلغاء' : doc ? 'تغيير' : 'ربط'}</button>
+                  </span>
+                ))}
+                {customsTotal > 0 && infoRow('الجمرك', (
+                  <>
+                    <span className="num">{EGP(customsTotal)}</span>
+                    <span className="muted" style={{ fontWeight: 400 }}> · {[...new Set(shipping!.customs.lines.map((l) => l.office?.name).filter(Boolean))].join('، ')}</span>
+                  </>
+                ))}
+                {infoRow('تاريخ الطلوع', fmtDate(trip.departureDate))}
+                {infoRow('الوصول', (
+                  <span style={{ display: 'inline-flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                    {isClosed
+                      ? <span>{fmtDate(trip.arrivalDate!)} · {days} يوم</span>
+                      : <span style={{ color: 'var(--debit)' }}>في الطريق {daysSoFar} يوم</span>}
+                    {(!isClosed || showArrival) ? (
+                      <span className="no-print" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                        <input
+                          type="date" aria-label="تاريخ الوصول"
+                          value={arrivalDate}
+                          onChange={(e) => setArrivalDate(e.target.value)}
+                          style={{ padding: '4px 8px', border: '1px solid var(--line)', borderRadius: 8, fontSize: 13 }}
+                        />
+                        <button className="btn btn-primary btn-sm" disabled={setArrival.isPending} onClick={saveArrival}>
+                          {setArrival.isPending ? '...' : isClosed ? 'حفظ' : 'تسجيل وصول'}
+                        </button>
+                        {showArrival && isClosed && <button className="tp-small" onClick={() => { setShowArrival(false); setArrErr(''); }}>إلغاء</button>}
+                      </span>
+                    ) : (
+                      <button className="tp-small no-print" onClick={startArrival}>تعديل الوصول</button>
+                    )}
+                  </span>
+                ))}
+                {trip.note && infoRow('ملاحظة', trip.note)}
             </div>
-            <div className="tp-info"><b>العميل</b><span>{trip.clientName}</span></div>
+            {arrErr && <div className="err-text no-print">{arrErr}</div>}
 
-            {/* الربط: كشف العربية والفاتورة — الضغط بيفتح المستند، و«تغيير» بيربط غيره */}
-            <div className="tp-info">
-              <b>مربوطة بـ</b>
-              <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-                {trip.manifest
-                  ? <button className="tp-doc" onClick={() => setOpenRec({ entity: 'manifests', uid: trip.manifest!.uid })}>كشف العربية #{trip.manifest.no}</button>
-                  : <span className="muted" style={{ fontWeight: 400 }}>بدون كشف</span>}
-                <button className="tp-small" onClick={() => { setLinking((v) => !v); setLinkErr(''); }}>{linking ? 'إلغاء' : trip.manifest ? 'تغيير' : 'ربط'}</button>
-                <span className="muted">·</span>
-                {doc
-                  ? <button className="tp-doc" onClick={() => setOpenRec({ entity: doc.entity, uid: doc.uid })}>{doc.label}</button>
-                  : <span className="muted" style={{ fontWeight: 400 }}>بدون فاتورة</span>}
-                <button className="tp-small" onClick={() => setPickingInvoice((v) => !v)}>{pickingInvoice ? 'إلغاء' : doc ? 'تغيير' : 'ربط'}</button>
-              </span>
-            </div>
             {linking && (
-              <div style={{ padding: '6px 0 10px', maxWidth: 360 }}>
+              <div className="no-print" style={{ padding: '6px 0 10px', maxWidth: 360 }}>
                 <select
                   value={trip.manifest?.uid ?? ''}
                   disabled={updateTrip.isPending}
@@ -377,96 +449,60 @@ export function DriverTripDetail({ trip, onBack }: Props) {
                 {linkErr && <div className="err-text" style={{ fontSize: 12 }}>{linkErr}</div>}
               </div>
             )}
-            {pickingInvoice && <InvoicePicker trip={trip} onDone={() => setPickingInvoice(false)} />}
-
-            {customsTotal > 0 && (
-              <div className="tp-info">
-                <b>الجمرك</b>
-                <span className="num">
-                  {EGP(customsTotal)}
-                  <span className="muted" style={{ fontWeight: 400 }}> · {[...new Set(shipping!.customs.lines.map((l) => l.office?.name).filter(Boolean))].join('، ')}</span>
-                </span>
-              </div>
-            )}
-            {trip.note && <div className="tp-info"><b>ملاحظة</b><span style={{ fontWeight: 400 }}>{trip.note}</span></div>}
-
-            {/* الرحلة: الطلوع والوصول في سطر واحد، وجنبه اختيار التاريخ */}
-            <div className="tp-info" style={{ borderBottom: 'none', flexWrap: 'wrap', rowGap: 6 }}>
-              <b>الرحلة</b>
-              <span>
-                طلوع {fmtDate(trip.departureDate)}
-                {isClosed
-                  ? <span className="muted" style={{ fontWeight: 400 }}> · وصول {fmtDate(trip.arrivalDate!)} · {days} يوم</span>
-                  : <span style={{ fontWeight: 400, color: 'var(--debit)' }}> · في الطريق {daysSoFar} يوم</span>}
-              </span>
-              {(!isClosed || showArrival) ? (
-                <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <input
-                    type="date" aria-label="تاريخ الوصول"
-                    value={arrivalDate}
-                    onChange={(e) => setArrivalDate(e.target.value)}
-                    style={{ padding: '5px 8px', border: '1px solid var(--line)', borderRadius: 8, fontSize: 13 }}
-                  />
-                  <button
-                    className="btn btn-sm" style={{ background: 'var(--ink)', color: '#fff' }} disabled={setArrival.isPending}
-                    onClick={saveArrival}
-                  >{setArrival.isPending ? '...' : isClosed ? 'حفظ' : 'تسجيل وصول'}</button>
-                  {showArrival && isClosed && <button className="tp-small" onClick={() => { setShowArrival(false); setArrErr(''); }}>إلغاء</button>}
-                </span>
-              ) : (
-                <button className="tp-small" onClick={startArrival}>تعديل الوصول</button>
-              )}
-            </div>
-            {arrErr && <div className="err-text">{arrErr}</div>}
-          </div>
+            {pickingInvoice && <div className="no-print"><InvoicePicker trip={trip} onDone={() => setPickingInvoice(false)} /></div>}
+          </>
         )}
 
-        {/* الناولون ودفعاته */}
-        <div>
-          <div className="tp-head"><span>الناولون</span><b className="num" style={{ fontSize: 22 }}>{EGP(trip.agreedFreight)}</b></div>
-          {freightPays.length === 0 && <div className="muted" style={{ fontSize: 13.5, padding: '6px 0' }}>لا توجد دفعات بعد</div>}
-          {freightPays.map(payRow)}
-          {showPayForm && formAt === 'freight' && payForm}
-          {sectionFoot(!showPayForm && <button className="tp-add" onClick={() => openPay('freight', 'freight')}>+ دفعة</button>, 'المتبقي', remaining)}
-        </div>
+      </div>
 
-        {/* العطلة في الآخر — بعد تسجيل الوصول، والسلفة بتتخصم منها */}
+      {/* الدفعات: نفس شكل جدول الرحلات في كشف السائق */}
+      <div className="card" style={{ padding: 16 }}>
+        {/* الناولون ودفعاته */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}><b style={{ fontSize: 15 }}>الناولون</b></div>
+        {payTable(freightPays, [
+          ['الناولون المتفق عليه', trip.agreedFreight],
+          ['المدفوع من الناولون', freightPaid],
+          ['المتبقي من الناولون', remaining, true],
+        ])}
+        {showPayForm && formAt === 'freight' && payForm}
+        {!showPayForm && actions(<button className="tp-add" onClick={() => openPay('freight', 'freight')}>+ دفعة ناولون</button>)}
+
+        {/* العطلة — بعد تسجيل الوصول، والسلفة بتتخصم منها */}
         {showDelay && (
-          <div>
-            <div className="tp-head"><span>العطلة</span><b className="num" style={{ fontSize: 18 }}>{EGP(delayFee)}</b></div>
-            {isClosed && (
-              <div className="muted" style={{ fontSize: 13.5, paddingBottom: 4 }}>
+          <>
+            {secTitle('العطلة', isClosed && (
+              <>
                 {delayDays > 0 ? `${delayDays} يوم بعد ${graceDays} أيام سماح × ${EGP(feeRate)}` : 'الرحلة في المعاد — لا توجد عطلة'}
                 {delayFee > 0 && (trip.party ? ` · مرحّلة على حساب ${trip.party.name}` : ' · لم تُرحَّل: لا يوجد حساب مرتبط')}
-              </div>
+              </>
+            ))}
+            {payTable(delayPays, [
+              ['قيمة العطلة', delayFee],
+              advanceOver > 0 ? ['سلفة زيادة على السائق', advanceOver, true] : ['المتبقي من العطلة', remainingDelay, true],
+            ])}
+            {showPayForm && formAt === 'delay' && payForm}
+            {!showPayForm && actions(
+              <>
+                {delayFee > 0 && <button className="tp-add" onClick={() => openPay('delay', 'delay')}>+ دفعة عطلة</button>}
+                <button className="tp-add" onClick={() => openPay('advance', 'delay')}>+ سلفة</button>
+              </>,
             )}
-            {delayPays.map(payRow)}
-            {showPayForm && formAt === 'delay' && showDelay && payForm}
-            {sectionFoot(
-              !showPayForm && (
-                <span style={{ display: 'flex', gap: 14 }}>
-                  {delayFee > 0 && <button className="tp-add" onClick={() => openPay('delay', 'delay')}>+ دفعة عطلة</button>}
-                  <button className="tp-add" onClick={() => openPay('advance', 'delay')}>+ سلفة</button>
-                </span>
-              ),
-              advanceOver > 0 ? 'سلفة زيادة على السائق' : 'المتبقي',
-              advanceOver > 0 ? advanceOver : remainingDelay,
-            )}
-          </div>
+          </>
         )}
-        {!showDelay && !showPayForm && (
-          <button className="tp-add" style={{ alignSelf: 'flex-start' }} onClick={() => openPay('advance', 'delay')}>+ سلفة للسائق</button>
-        )}
+        {!showDelay && !showPayForm && actions(<button className="tp-add" onClick={() => openPay('advance', 'delay')}>+ سلفة للسائق</button>)}
         {showPayForm && formAt === 'delay' && !showDelay && payForm}
 
         {/* فرق الوزن — بعد الوصول بس */}
         {isClosed && (weightDiffTotal > 0 || showEditWD) && (
-          <div>
-            <div className="tp-head"><span>فرق الوزن</span><b className="num" style={{ fontSize: 18 }}>{EGP(weightDiffTotal)}</b></div>
-            {wdPays.map(payRow)}
+          <>
+            {secTitle('فرق الوزن')}
+            {payTable(wdPays, [
+              ['قيمة فرق الوزن', weightDiffTotal],
+              ['المتبقي من فرق الوزن', remainingWD, true],
+            ])}
             {showPayForm && formAt === 'wd' && payForm}
             {showEditWD && (
-              <div className="tp-form" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+              <div className="tp-form no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
                 <Field label={`فرق وزن جديد (كان ${EGP(weightDiffTotal)})`}>
                   <MoneyInput value={editWDAmount} onChange={setEditWDAmount} placeholder="0.00" style={{ maxWidth: 140 }} />
                 </Field>
@@ -486,27 +522,33 @@ export function DriverTripDetail({ trip, onBack }: Props) {
                 {editWDErr && <div className="err-text" style={{ fontSize: 12 }}>{editWDErr}</div>}
               </div>
             )}
-            {sectionFoot(
-              !showPayForm && !showEditWD && (
-                <span style={{ display: 'flex', gap: 14 }}>
-                  {weightDiffTotal > 0 && <button className="tp-add" onClick={() => openPay('weightDiff', 'wd')}>+ دفعة</button>}
-                  <button className="tp-add" onClick={() => { setEditWDAmount(String(weightDiffTotal)); setEditWDErr(''); setShowEditWD(true); }}>تعديل المبلغ</button>
-                </span>
-              ),
-              'المتبقي', remainingWD,
+            {!showPayForm && !showEditWD && actions(
+              <>
+                {weightDiffTotal > 0 && <button className="tp-add" onClick={() => openPay('weightDiff', 'wd')}>+ دفعة فرق وزن</button>}
+                <button className="tp-add" onClick={() => { setEditWDAmount(String(weightDiffTotal)); setEditWDErr(''); setShowEditWD(true); }}>تعديل المبلغ</button>
+              </>,
             )}
-          </div>
+          </>
         )}
-        {isClosed && weightDiffTotal === 0 && !showEditWD && (
-          <button className="tp-add" style={{ alignSelf: 'flex-start' }} onClick={() => { setEditWDAmount(''); setEditWDErr(''); setShowEditWD(true); }}>+ فرق وزن</button>
+        {isClosed && weightDiffTotal === 0 && !showEditWD && actions(
+          <button className="tp-add" onClick={() => { setEditWDAmount(''); setEditWDErr(''); setShowEditWD(true); }}>+ فرق وزن</button>,
         )}
 
-        <div className="tp-total">
-          <span>المتبقي للسائق</span>
-          <b className="num" style={{ color: totalRemaining > 0 ? 'var(--debit)' : 'var(--credit)' }}>{EGP(totalRemaining)}</b>
+        {/* الإجمالي النهائي */}
+        <div className="tbl-wrap tp-frame" style={{ marginTop: 18 }}>
+          <table>
+            <tbody>
+              <tr className="mf-total">
+                <td><b>المتبقي للسائق</b></td>
+                <td className="num" style={{ width: 180 }}>
+                  <b style={{ fontSize: 17, color: totalRemaining > 0 ? 'var(--debit)' : 'var(--credit)' }}>{EGP(totalRemaining)}</b>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 

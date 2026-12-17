@@ -24,7 +24,8 @@ export function DriverTripsView() {
   const [tab, setTab] = useState<'trips' | 'registry'>('trips');
   const [selected, setSelected] = useState<DriverTrip | null>(null);
   // كشف السائق: بياناته وكل رحلاته
-  const [driverView, setDriverView] = useState<string | null>(null);
+  // الرحلة اللي اتفتح منها كشف السائق — بتتعلّم في جدول رحلاته
+  const [driverView, setDriverView] = useState<{ name: string; tripId?: string } | null>(null);
   const [filter, setFilter] = useState<'all' | 'open' | 'closed'>('open');
   const [adding, setAdding] = useState(false);
   const [search, setSearch] = useState('');
@@ -107,7 +108,8 @@ export function DriverTripsView() {
     return true;
   });
 
-  if (driverView) return <DriverStatement driverName={driverView} onBack={() => setDriverView(null)} />;
+  // نفس شكل تاب السائق في كشف العربية: بيانات السائق وكل رحلاته، والضغط على رحلة يفتحها
+  if (driverView) return <DriverStatement driverName={driverView.name} currentTripId={driverView.tripId} onBack={() => setDriverView(null)} />;
 
   if (selected) {
     const live = trips?.find((t) => t.id === selected.id) ?? selected;
@@ -122,7 +124,7 @@ export function DriverTripsView() {
           <button className="btn btn-ghost btn-sm" onClick={() => setTab('trips')}>رحلات السائقين</button>
           <button className="btn btn-primary btn-sm">سجل السائقين</button>
         </div>
-        <DriversRegistry onOpen={setDriverView} />
+        <DriversRegistry onOpen={(name) => setDriverView({ name })} />
       </>
     );
   }
@@ -243,13 +245,14 @@ export function DriverTripsView() {
               key={trip.id}
               className="card"
               style={{ padding: 16, cursor: 'pointer', borderRight: `3px solid ${borderColor}` }}
-              onClick={() => setSelected(trip)}
+              onClick={() => setDriverView({ name: trip.driverName, tripId: trip.id })}
+              title="اضغط لعرض كشف السائق"
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span style={{ fontWeight: 800, fontSize: 15 }}>{trip.driverName}</span>
-                    <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '2px 8px' }} onClick={(e) => { e.stopPropagation(); setDriverView(trip.driverName); }}>كشف السائق</button>
+                    <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '2px 8px' }} onClick={(e) => { e.stopPropagation(); setSelected(trip); }}>فتح الرحلة</button>
                   </div>
                   <div className="muted" style={{ fontSize: 12 }}>
                     {trip.clientName}

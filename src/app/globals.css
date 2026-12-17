@@ -1073,3 +1073,15 @@ button.chain-chip:hover .l { color: var(--accent-d); }
   .tp-info { flex-wrap: wrap; }
   .tp-info > b { flex-basis: 100%; }
 }
+
+/* جداول رحلة السائق بنفس فريم «بيانات الرحلة» (mf-grid): إطار بحواف مدوّرة وخطوط فاصلة */
+.tp-frame { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.tp-frame th, .tp-frame td { padding: 10px 13px; border-bottom: 1px solid var(--line-soft); }
+.tp-frame tbody tr:last-child td { border-bottom: 0; }
+@media print { .tp-frame th, .tp-frame td { padding: 4px 8px; } }
+/* نفس خطوط بيانات الرحلة بالظبط — رفيعة، من غير خط تقيل فوق الإجمالي أو تحت العناوين */
+.tp-frame thead th { border-bottom: 1px solid var(--line-soft); }
+.tp-frame tbody tr { border-bottom: 0; }
+.tp-frame .mf-total td { background: transparent; border-top: 0; border-bottom: 1px solid var(--line-soft); font-size: 14px; }
+.tp-frame thead th { background: transparent; }
+.tp-frame tbody tr.mf-total:last-child td { border-bottom: 0; }

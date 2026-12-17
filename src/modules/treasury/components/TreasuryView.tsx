@@ -1,10 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { EGP, fmtDate, fmtDateTime } from '@/lib/format';
 import { useTableState } from '@/lib/useTableState';
 import { useAuth } from '@/lib/auth';
-import { PageTitle, DataTable, StatsGrid, StatCard, CollapsibleSection, MoneyInput, type Column } from '@/components/common';
+import { PageTitle, DataTable, StatsGrid, StatCard, CollapsibleSection, MoneyInput, SearchInput, type Column } from '@/components/common';
 import {
   useAllTreasury, useTreasuryMovements, useExpensesByCategory,
   useCreateTreasury, useUpdateTreasury, useDeleteTreasury,
@@ -39,7 +39,21 @@ export function TreasuryView() {
   const { data: byCat } = useExpensesByCategory();
   const [filterTreasuryId, setFilterTreasuryId] = useState('');
   const { page, setPage, pageSize, setPageSize } = useTableState();
-  const { data: moves, isLoading } = useTreasuryMovements({ page, pageSize, treasuryId: filterTreasuryId || undefined });
+  // فلتر الحركات: بحث حر (أرقام وحروف) ومن/إلى على تاريخ الحركة
+  const [search, setSearch] = useState('');
+  const [debounced, setDebounced] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+  const { data: moves, isLoading } = useTreasuryMovements({
+    page, pageSize, treasuryId: filterTreasuryId || undefined,
+    search: debounced || undefined, from: from || undefined, to: to || undefined,
+  });
+  const filtered = !!(filterTreasuryId || search || from || to);
+  const clearFilters = () => { setFilterTreasuryId(''); setSearch(''); setDebounced(''); setFrom(''); setTo(''); setPage(1); };
 
   const [editing, setEditing] = useState<TreasuryMovement | null>(null);
   const [recordTarget, setRecordTarget] = useState<{ entity: string; uid: string } | null>(null);
@@ -325,7 +339,12 @@ export function TreasuryView() {
 
       {(user?.admin || can('treasury.movements')) && (
         <CollapsibleSection title="كل الحركات النقدية">
-          <div className="toolbar" style={{ marginBottom: 8 }}>
+          <div className="toolbar" style={{ marginBottom: 8, flexWrap: 'wrap' }}>
+            <SearchInput
+              value={search}
+              onChange={(v) => { setSearch(v); setPage(1); }}
+              placeholder="بحث بأي حاجة: مبلغ، اسم، بيان، نوع، مستخدم…"
+            />
             <select
               value={filterTreasuryId}
               onChange={(e) => { setFilterTreasuryId(e.target.value); setPage(1); }}
@@ -336,8 +355,15 @@ export function TreasuryView() {
                 <option key={a.id} value={a.id}>{a.name} ({a.currency})</option>
               ))}
             </select>
-            {filterTreasuryId && (
-              <button className="btn btn-ghost btn-sm" onClick={() => { setFilterTreasuryId(''); setPage(1); }}>× مسح</button>
+            <span className="muted" style={{ fontSize: 12 }}>من</span>
+            <input type="date" value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setPage(1); }} style={{ padding: '7px 10px', border: '1.5px solid var(--line)', borderRadius: 8, fontSize: 13 }} />
+            <span className="muted" style={{ fontSize: 12 }}>إلى</span>
+            <input type="date" value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); setPage(1); }} style={{ padding: '7px 10px', border: '1.5px solid var(--line)', borderRadius: 8, fontSize: 13 }} />
+            {filtered && (
+              <button className="btn btn-ghost btn-sm" onClick={clearFilters}>× مسح</button>
+            )}
+            {filtered && moves?.meta && (
+              <span className="muted" style={{ fontSize: 12 }}>{moves.meta.total} حركة</span>
             )}
           </div>
           <DataTable
@@ -347,7 +373,7 @@ export function TreasuryView() {
             rowStyle={(m) => ({ background: rowTint(m.createdBy?.name) })}
             onRowClick={(m) => { const src = movementSource(m); if (src) setRecordTarget(src); }}
             loading={isLoading}
-            emptyText="لا توجد حركات"
+            emptyText={filtered ? 'لا توجد حركات مطابقة للفلتر' : 'لا توجد حركات'}
             meta={moves?.meta}
             onPage={setPage}
             pageSize={pageSize}
