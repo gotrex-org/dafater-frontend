@@ -16,6 +16,8 @@ import { useCreateManifest, useUpdateManifest } from '../hooks';
 import { manifestsApi } from '../api';
 import { DriverTripEditor } from '../../driver-trips/components/DriverTripEditor';
 import { DriverCombo } from '../../drivers/components/DriverCombo';
+import { useAddClearanceExpense, useClearanceAgents } from '../../clearance/hooks';
+import { useAuth } from '@/lib/auth';
 import type { Manifest, ManifestItem } from '../dtos';
 import type { Party } from '../../parties/dtos';
 import type { DriverTrip } from '../../driver-trips/dtos';
@@ -110,6 +112,17 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest }: Props)
   const [vehicleSource, setVehicleSource] = useState<VehicleSource>(manifest?.vehicleSource ?? 'OURS');
   const [shippingOffice, setShippingOffice] = useState(manifest?.shippingOffice ?? '');
   const isOurs = vehicleSource === 'OURS';
+  // الجمرك والتخليص وانت بتكتب الكشف (عربيتنا بس، وفي الكشف الجديد) — بيترحّل على حساب
+  // مكتب التخليص بعد حفظ الكشف، زي «+ جمرك وتخليص» في تكاليف الشحن بالظبط.
+  const { can } = useAuth();
+  const canCustoms = can('clearance.expense') || can('manifests.shipping');
+  const { data: clearanceAgents } = useClearanceAgents();
+  const addCustoms = useAddClearanceExpense();
+  const [customsOn, setCustomsOn] = useState(false);
+  const [customsAgent, setCustomsAgent] = useState('');
+  const [customsAmount, setCustomsAmount] = useState('');
+  const [customsNote, setCustomsNote] = useState('');
+  const withCustoms = !isEdit && isOurs && canCustoms && customsOn && !!Number(customsAmount);
 
   const setItem = (i: number, patch: Partial<ManifestItem>) =>
     setItems((its) => its.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
@@ -126,6 +139,7 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest }: Props)
     const goods = items.filter((it) => it.name.trim() && it.qty > 0);
     if (!clientName.trim()) return setError('اكتب اسم العميل');
     if (goods.length === 0) return setError('أضف صنفًا واحدًا على الأقل');
+    if (withCustoms && !customsAgent) return setError('اختر مكتب التخليص للجمرك');
 
     const payload = {
       date,
@@ -152,14 +166,30 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest }: Props)
     } else {
       createManifest.mutate(
         { ...payload, no: no.trim() || undefined, invoiceId: invoiceId || undefined, dealId: dealId || undefined },
-        { onSuccess: (m) => setSaved(m), onError: (e: any) => setError(e.message) },
+        {
+          onSuccess: (m) => {
+            if (!withCustoms) return setSaved(m);
+            addCustoms.mutate(
+              { manifestId: m.id, agentId: customsAgent, date, amount: Number(customsAmount), note: customsNote.trim() || undefined },
+              {
+                onSuccess: () => setSaved(m),
+                onError: (e: any) => {
+                  window.alert(`الكشف اتحفظ، لكن الجمرك ما اتسجّلش: ${e?.message || 'خطأ'}
+سجّله من «تكاليف الشحن» في الكشف.`);
+                  setSaved(m);
+                },
+              },
+            );
+          },
+          onError: (e: any) => setError(e.message),
+        },
       );
     }
   };
 
   const vehNumRef = useRef<HTMLInputElement>(null!);
   const trlNumRef = useRef<HTMLInputElement>(null!);
-  const isPending = isEdit ? updateManifest.isPending : createManifest.isPending;
+  const isPending = isEdit ? updateManifest.isPending : createManifest.isPending || addCustoms.isPending;
 
   // كشف السائق للعربيات بتاعتنا بس — عربية مكتب العميل مالهاش رحلة عندنا.
   if (saved && makeDriverTrip && saved.vehicleSource === 'OURS') {
@@ -326,6 +356,42 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest }: Props)
           <Field label="رقم المقطورة (٣ حروف / أرقام)">
             <PlateInput letters={trlL} numbers={trlNumbers} onLettersChange={setTrlL} onNumbersChange={setTrlNumbers} numRef={trlNumRef} />
           </Field>
+          {!isEdit && isOurs && canCustoms && (
+            <>
+              <div className="form-sec">الجمرك والتخليص</div>
+              <Field label="إضافة جمرك" full>
+                <label className="check-inline">
+                  <input type="checkbox" checked={customsOn} onChange={(e) => setCustomsOn(e.target.checked)} />
+                  أضف جمرك وتخليص على العربية دي (يترحّل على حساب مكتب التخليص، أو المورد المربوط بيه)
+                </label>
+              </Field>
+              {customsOn && (!(clearanceAgents ?? []).length ? (
+                <div className="muted" style={{ fontSize: 13, gridColumn: '1 / -1' }}>لا توجد مكاتب تخليص. أضف مكتباً من صفحة «مكاتب التخليص» أولاً.</div>
+              ) : (
+                <>
+                  <Field label="مكتب التخليص">
+                    <select
+                      value={customsAgent} onChange={(e) => setCustomsAgent(e.target.value)}
+                      style={{ width: '100%', padding: '11px 12px', border: '1.5px solid var(--line)', borderRadius: 10, background: '#fff' }}
+                    >
+                      <option value="">اختر المكتب</option>
+                      {(clearanceAgents ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                    </select>
+                  </Field>
+                  <Field label="مبلغ الجمرك"><MoneyInput value={customsAmount} onChange={setCustomsAmount} placeholder="0.00" /></Field>
+                  <Field label="بيان الجمرك (اختياري)"><input value={customsNote} onChange={(e) => setCustomsNote(e.target.value)} /></Field>
+                  {(() => {
+                    const sup = (clearanceAgents ?? []).find((a) => a.id === customsAgent)?.supplier;
+                    return customsAgent ? (
+                      <div className="muted" style={{ fontSize: 12.5, gridColumn: '1 / -1' }}>
+                        {sup ? <>المكتب مربوط بالمورد <b>{sup.name}</b> — المبلغ هيترحّل على حساب المورد.</> : 'المبلغ هيترحّل على حساب مكتب التخليص.'}
+                      </div>
+                    ) : null;
+                  })()}
+                </>
+              ))}
+            </>
+          )}
           <div className="form-sec">ملاحظات</div>
           <Field label="ملاحظات (اختياري)" full><input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
         </div>

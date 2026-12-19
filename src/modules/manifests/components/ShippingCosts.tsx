@@ -220,11 +220,19 @@ export function CustomsForm({ manifestId, onDone }: { manifestId: string; onDone
           <Field label="المبلغ"><MoneyInput value={amount} onChange={setAmount} placeholder="0.00" /></Field>
           <Field label="التاريخ"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
           <Field label="البيان (اختياري)"><input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+                  {(() => {
+                    const sup = list.find((a) => a.id === agentId)?.supplier;
+                    return agentId ? (
+                      <div className="muted" style={{ fontSize: 12.5, gridColumn: '1 / -1' }}>
+                        {sup ? <>المكتب مربوط بالمورد <b>{sup.name}</b> — المبلغ هيترحّل على حساب المورد.</> : 'المبلغ هيترحّل على حساب مكتب التخليص.'}
+                      </div>
+                    ) : null;
+                  })()}
         </div>
       )}
       {err && <div className="err-text">{err}</div>}
       <div className="toolbar" style={{ marginTop: 6, marginBottom: 0 }}>
-        {!!list.length && <button className="btn btn-primary btn-sm" onClick={save} disabled={add.isPending}>{add.isPending ? '…' : 'ترحيل على المكتب'}</button>}
+        {!!list.length && <button className="btn btn-primary btn-sm" onClick={save} disabled={add.isPending}>{add.isPending ? '…' : list.find((a) => a.id === agentId)?.supplier ? 'ترحيل على المورد' : 'ترحيل على المكتب'}</button>}
         <button className="btn btn-ghost btn-sm" onClick={onDone}>إلغاء</button>
       </div>
     </div>

@@ -57,13 +57,10 @@ export function ClearanceView() {
   const { can } = useAuth();
   const [from, setFrom] = useState(monthStart());
   const [to, setTo] = useState('');
-  const [showArchived, setShowArchived] = useState(false);
   const [form, setForm] = useState<Kind | 'office' | null>(null);
   const [statementId, setStatementId] = useState<string | null>(null);
-  const [editingOffice, setEditingOffice] = useState<ClearanceAgent | null>(null);
-  const [editing, setEditing] = useState<Editing | null>(null);
 
-  const { data, isLoading } = useClearance({ from: from || undefined, to: to || undefined, archived: showArchived });
+  const { data, isLoading } = useClearance({ from: from || undefined, to: to || undefined, archived: true });
   const { data: agents } = useClearanceAgents();
   const archive = useArchiveClearanceAgent();
   const delAgent = useDeleteClearanceAgent();
@@ -84,7 +81,7 @@ export function ClearanceView() {
     <>
       <PageTitle
         title="مكاتب التخليص"
-        subtitle="تخليص العربيات على حساب المكتب أو نقدي من الخزنة، والدفعات للمكاتب، وكشف حساب كل مكتب. كل الحركات نشاطها شحن."
+        subtitle="تخليص العربيات على حساب المكتب، والدفعات للمكاتب، وكشف حساب كل مكتب. التعديل من جوّه كشف حساب المكتب."
       />
 
       <div className="toolbar" style={{ flexWrap: 'wrap' }}>
@@ -94,7 +91,6 @@ export function ClearanceView() {
         {can('clearance.expense') && (
           <>
             <button className="btn btn-ghost btn-sm" disabled={noAgents} onClick={() => toggle('vehicle')}>{form === 'vehicle' ? '× إلغاء' : '+ تخليص عربية'}</button>
-            <button className="btn btn-ghost btn-sm" disabled={noAgents} onClick={() => toggle('cash')}>{form === 'cash' ? '× إلغاء' : '+ تخليص نقدي'}</button>
           </>
         )}
         {can('clearance.pay') && (
@@ -113,7 +109,7 @@ export function ClearanceView() {
         </div>
       )}
 
-      {noAgents && !showArchived && (
+      {noAgents && (
         <div className="card" style={{ padding: 16, marginBottom: 12 }}>
           <b>لا توجد مكاتب تخليص نشطة.</b>
           <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>أضف مكتباً من زر «+ مكتب تخليص».</div>
@@ -123,10 +119,6 @@ export function ClearanceView() {
       {/* ── المكاتب ── */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '6px 0' }}>
         <h3 style={{ margin: 0, fontSize: 15 }}>المكاتب</h3>
-        <label className="check-inline" style={{ fontSize: 12.5, marginInlineStart: 'auto' }}>
-          <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
-          عرض المكاتب المؤرشفة
-        </label>
       </div>
       {officeErr && <div className="err-text" style={{ marginBottom: 6 }}>{officeErr}</div>}
       {!!data?.agents?.length && (
@@ -158,16 +150,12 @@ export function ClearanceView() {
                     <button className="btn btn-ghost btn-sm" onClick={() => setStatementId(a.id)}>كشف حساب</button>
                     {can('clearance.offices') && (
                       <>
-                        <button className="btn btn-ghost btn-sm" onClick={() => setEditingOffice({ id: a.id, name: a.name, phone: a.phone, note: a.note, supplier: a.supplier })}>تعديل</button>
-                        <button
-                          className="btn btn-ghost btn-sm"
-                          disabled={archive.isPending}
-                          onClick={() => {
-                            setOfficeErr('');
-                            if (!a.hidden && Math.abs(a.due) > 0.005 && !window.confirm(`المكتب ${a.name} عليه رصيد ${EGP(a.due)}. أرشفته لن تغيّر الرصيد. متابعة؟`)) return;
-                            archive.mutate({ id: a.id, archived: !a.hidden }, { onError: (e: any) => setOfficeErr(e.message) });
-                          }}
-                        >{a.hidden ? 'استعادة' : 'أرشفة'}</button>
+                        {a.hidden && (
+                          <button
+                            className="btn btn-ghost btn-sm" disabled={archive.isPending}
+                            onClick={() => { setOfficeErr(''); archive.mutate({ id: a.id, archived: false }, { onError: (e: any) => setOfficeErr(e.message) }); }}
+                          >استعادة</button>
+                        )}
                         <button
                           className="btn btn-ghost btn-sm" style={{ color: 'var(--debit)' }}
                           disabled={delAgent.isPending}
@@ -196,22 +184,10 @@ export function ClearanceView() {
       <h3 style={{ margin: '16px 0 8px', fontSize: 15 }}>حركات التخليص في الفترة</h3>
       <div className="card tbl-wrap">
         {isLoading ? <Spinner /> : (
-          <MovementsTable
-            rows={movements}
-            showOffice
-            onEdit={(m) => setEditing({ movement: m, sibling: siblingOf(m, movements) })}
-          />
+          <MovementsTable rows={movements} showOffice />
         )}
       </div>
 
-      {editingOffice && (
-        <Modal title={`تعديل المكتب: ${editingOffice.name}`} onClose={() => setEditingOffice(null)}>
-          <OfficeForm agent={editingOffice} onDone={() => setEditingOffice(null)} bare />
-        </Modal>
-      )}
-      {editing && (
-        <EditMovementModal editing={editing} agents={activeAgents} onClose={() => setEditing(null)} />
-      )}
     </>
   );
 }
@@ -224,7 +200,8 @@ function MovementsTable({ rows, showOffice, withBalance, onEdit }: {
   rows: ClearanceMovement[];
   showOffice?: boolean;
   withBalance?: boolean;
-  onEdit: (m: ClearanceMovement) => void;
+  /** التعديل من جوّه كشف حساب المكتب بس */
+  onEdit?: (m: ClearanceMovement) => void;
 }) {
   const { can } = useAuth();
   const del = useDeleteClearanceMovement();
@@ -275,7 +252,7 @@ function MovementsTable({ rows, showOffice, withBalance, onEdit }: {
               <td className="num cre">{m.debit ? EGP(m.debit) : ''}</td>
               {withBalance && <td className="num" style={{ fontWeight: 700 }}>{EGP(m.balance ?? 0)}</td>}
               <td className="no-print" style={{ whiteSpace: 'nowrap' }}>
-                {k && k !== 'cashPay' && can('clearance.edit') && (
+                {onEdit && k && k !== 'cashPay' && can('clearance.edit') && (
                   <button className="btn btn-ghost btn-sm" onClick={() => onEdit(m)}>تعديل</button>
                 )}
                 {k && can('clearance.delete') && (
@@ -306,6 +283,7 @@ function OfficeStatement({ id, onBack, agents }: { id: string; onBack: () => voi
   const [to, setTo] = useState('');
   const [form, setForm] = useState<Kind | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [editingOffice, setEditingOffice] = useState(false);
   const { data, isLoading } = useClearanceStatement(id, { from: from || undefined, to: to || undefined });
   const archived = !!data?.agent.hidden;
   const toggle = (k: Kind) => setForm(form === k ? null : k);
@@ -317,11 +295,13 @@ function OfficeStatement({ id, onBack, agents }: { id: string; onBack: () => voi
         {!archived && can('clearance.expense') && (
           <>
             <button className="btn btn-ghost btn-sm" onClick={() => toggle('vehicle')}>{form === 'vehicle' ? '× إلغاء' : '+ تخليص عربية'}</button>
-            <button className="btn btn-ghost btn-sm" onClick={() => toggle('cash')}>{form === 'cash' ? '× إلغاء' : '+ تخليص نقدي'}</button>
           </>
         )}
         {!archived && can('clearance.pay') && (
           <button className="btn btn-primary btn-sm" onClick={() => toggle('pay')}>{form === 'pay' ? '× إلغاء' : '+ دفعة للمكتب'}</button>
+        )}
+        {can('clearance.offices') && data && (
+          <button className="btn btn-ghost btn-sm" onClick={() => setEditingOffice(true)}>تعديل بيانات المكتب</button>
         )}
         <button className="btn btn-ghost btn-sm" onClick={() => window.print()}>🖨 طباعة</button>
         <span className="muted" style={{ fontSize: 12, marginInlineStart: 'auto' }}>من</span>
@@ -366,6 +346,11 @@ function OfficeStatement({ id, onBack, agents }: { id: string; onBack: () => voi
       )}
 
       {editing && <EditMovementModal editing={editing} agents={agents} onClose={() => setEditing(null)} />}
+      {editingOffice && data && (
+        <Modal title={`تعديل المكتب: ${data.agent.name}`} onClose={() => setEditingOffice(false)}>
+          <OfficeForm agent={data.agent} onDone={() => setEditingOffice(false)} bare />
+        </Modal>
+      )}
     </>
   );
 }

@@ -199,8 +199,8 @@ export function InventoryView() {
     { header: 'الرصيد', cell: (r) => <span className={r.qty < 0 ? 'deb' : ''}>{QTY(r.qty)} {r.unit || ''}</span>, className: 'num' },
     { header: 'سعر الشراء', cell: (r) => <PriceCell row={r} canEdit={canEditPrice} field="purchasePrice" hint="آخر سعر شراء — يتحدّث تلقائياً مع كل فاتورة شراء، ويُضاف في سطر فاتورة الشراء الجديدة" />, className: 'num' },
     { header: 'سعر البيع', cell: (r) => <PriceCell row={r} canEdit={canEditPrice} field="salePrice" hint="آخر سعر بيع — يتحدّث تلقائياً مع كل فاتورة بيع، ويُضاف في سطر فاتورة البيع الجديدة" />, className: 'num' },
-    // التقييم = متوسط سعر الشراء المرجّح بالكمية (محسوب، مش بيتكتب). اليدوي من سجل الأصناف للصنف اللي مالوش شراء.
-    { header: 'سعر التقييم', cell: (r) => <span title="متوسط سعر الشراء المرجّح بالكمية">{EGP(r.cost)}</span>, className: 'num muted' },
+    // التقييم = سعر البضاعة الموجودة فعلاً، القديم بيتباع الأول (محسوب، مش بيتكتب). اليدوي من سجل الأصناف للصنف اللي مالوش شراء.
+    { header: 'سعر التقييم', cell: (r) => <span title="سعر البضاعة الموجودة فعلاً: القديم بيتباع الأول، والباقي بسعر شرائه">{EGP(r.cost)}</span>, className: 'num muted' },
     { header: 'القيمة', cell: (r) => EGP(r.value), className: 'num' },
   ];
 
