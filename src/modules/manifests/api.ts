@@ -1,7 +1,7 @@
 import { api } from '@/lib/api';
 import { toQuery, ListParams } from '@/lib/list-params';
 import type { Paginated } from '@/lib/types';
-import type { Manifest, CreateManifestDto, UpdateManifestDto, VehicleShipping } from './dtos';
+import type { Manifest, CreateManifestDto, UpdateManifestDto, VehicleShipping, ShippingGridRow, ShippingExpenseDto } from './dtos';
 
 export const manifestsApi = {
   list: (params: ListParams = {}) => api.get<Paginated<Manifest>>(`/manifests${toQuery(params)}`),
@@ -16,6 +16,16 @@ export const manifestsApi = {
   remove: (id: string) => api.del<void>(`/manifests/${id}`),
   /** تكاليف الشحن وربح العربية */
   shipping: (id: string) => api.get<VehicleShipping>(`/manifests/${id}/shipping`),
+  /** صفحة «الشحن»: جدول العربيات في فترة */
+  shippingGrid: (from?: string, to?: string) => {
+    const p = new URLSearchParams();
+    if (from) p.set('from', from);
+    if (to) p.set('to', to);
+    const s = p.toString();
+    return api.get<ShippingGridRow[]>(`/manifests/shipping-grid${s ? `?${s}` : ''}`);
+  },
+  addShippingExpense: (id: string, dto: ShippingExpenseDto) => api.post<{ id: string }>(`/manifests/${id}/shipping-expense`, dto),
+  removeShippingExpense: (txId: string) => api.del<{ ok: boolean }>(`/manifests/shipping-expense/${txId}`),
   /** ربط/فك بند شحن من فاتورة العربية بالعربية */
   assignCharge: (id: string, chargeId: string, assign: boolean) =>
     api.patch<{ ok: boolean }>(`/manifests/${id}/charges/${chargeId}`, { assign }),

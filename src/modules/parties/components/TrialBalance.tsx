@@ -8,7 +8,7 @@ import { Spinner, SearchInput } from '@/components/common';
 import { useAccountBalances } from '../../reports/hooks';
 import type { BalanceAccount } from '../../reports/api';
 
-const ROLE_LABEL: Record<string, string> = { CLIENT: 'عميل', SUPPLIER: 'مورد', AGENT: 'صاحب عمولة', PERSON: 'عهدة', CLEARANCE: 'تخليص', PARTNER: 'تصفية' };
+const ROLE_LABEL: Record<string, string> = { CLIENT: 'عميل', SUPPLIER: 'مورد', AGENT: 'صاحب عمولة', PERSON: 'عهدة', CLEARANCE: 'تخليص', PARTNER: 'تصفية', CONTRACTOR: 'مقاول نقل' };
 const roleText = (a: BalanceAccount) => a.roles.map((r) => ROLE_LABEL[r] ?? r).join(' / ');
 const live = (n: number | null | undefined) => Math.abs(n ?? 0) >= 0.005;
 

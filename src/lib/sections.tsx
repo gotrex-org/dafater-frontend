@@ -6,7 +6,9 @@ import { EntryForm } from '@/modules/transactions/components/EntryForm';
 import { InvoicesView } from '@/modules/invoices/components/InvoicesView';
 import { DealsView } from '@/modules/deals/components/DealsView';
 import { ManifestsView } from '@/modules/manifests/components/ManifestsView';
+import { ShippingView } from '@/modules/manifests/components/ShippingView';
 import { ClearanceView } from '@/modules/clearance/components/ClearanceView';
+import { ContractorsView } from '@/modules/contractors/components/ContractorsView';
 import { DriverTripsView } from '@/modules/driver-trips/components/DriverTripsView';
 import { RequestsView } from '@/modules/requests/components/RequestsView';
 import { LedgerView } from '@/modules/parties/components/LedgerView';
@@ -37,9 +39,12 @@ export const SECTIONS: SectionDef[] = [
   { view: 'invoices',     href: '/invoices',     label: 'الفواتير',          Component: InvoicesView,   nav: true },
   { view: 'deals',        href: '/deals',        label: 'البيع الخارجي',     Component: DealsView },
   { view: 'manifests',    href: '/manifests',    label: 'كشوفات العربيات',   Component: ManifestsView,  nav: true },
+  { view: 'shipping',     href: '/shipping',     label: 'الشحن',             Component: ShippingView,   nav: true },
   { view: 'driver-trips', href: '/driver-trips', label: 'كشف السائقين',      Component: DriverTripsView, nav: true },
   { view: 'clearance',    href: '/clearance',    label: 'مكاتب التخليص',  Component: ClearanceView,  nav: true },
-  { view: 'requests',     href: '/requests',     label: 'الطلبيات',          Component: RequestsView,   nav: true },
+  { view: 'contractors',  href: '/contractors',  label: 'النوالين الداخلية', Component: ContractorsView, nav: true },
+  // قسم الطلبيات متلغي من البار (قرار المالك 2026-12-23) — البيانات والصفحة محفوظين.
+  { view: 'requests',     href: '/requests',     label: 'الطلبيات',          Component: RequestsView },
   { view: 'ledger',       href: '/ledger',       label: 'كشف الحساب',        Component: LedgerView,     nav: true },
   { view: 'inventory',    href: '/inventory',    label: 'المخازن',           Component: InventoryView,  nav: true },
   { view: 'treasury',     href: '/treasury',     label: 'الخزنة',            Component: TreasuryView,   nav: true },

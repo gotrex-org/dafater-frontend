@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ListParams } from '@/lib/list-params';
 import { manifestsApi } from './api';
-import type { CreateManifestDto, UpdateManifestDto } from './dtos';
+import type { CreateManifestDto, ShippingExpenseDto, UpdateManifestDto } from './dtos';
 
 export const manifestKeys = {
   all: ['manifests'] as const,
@@ -79,5 +79,26 @@ export function useAssignCharge() {
       qc.invalidateQueries({ queryKey: ['invoices'] });
       qc.invalidateQueries({ queryKey: ['reports'] });
     },
+  });
+}
+
+/** صفحة «الشحن» */
+export function useShippingGrid(from?: string, to?: string) {
+  return useQuery({ queryKey: ['manifests', 'shipping-grid', from ?? '', to ?? ''], queryFn: () => manifestsApi.shippingGrid(from, to) });
+}
+
+export function useAddShippingExpense() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, dto }: { id: string; dto: ShippingExpenseDto }) => manifestsApi.addShippingExpense(id, dto),
+    onSuccess: () => { invalidateLinked(qc); qc.invalidateQueries({ queryKey: ['treasury'] }); },
+  });
+}
+
+export function useRemoveShippingExpense() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (txId: string) => manifestsApi.removeShippingExpense(txId),
+    onSuccess: () => { invalidateLinked(qc); qc.invalidateQueries({ queryKey: ['treasury'] }); },
   });
 }

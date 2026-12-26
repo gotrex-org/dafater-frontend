@@ -127,3 +127,34 @@ export interface VehicleShipping {
   costs: number;
   profit: number;
 }
+
+/** صفحة «الشحن»: نوع مصروف العربية من صرف النقدية */
+export type ShipKind = 'LOADING' | 'SHIFTING' | 'EVICTION' | 'OTHER';
+export const SHIP_KIND_LABEL: Record<ShipKind, string> = { LOADING: 'تحميل', SHIFTING: 'شفتنة', EVICTION: 'تطريد', OTHER: 'مصاريف' };
+
+export interface ShippingCellLine {
+  id: string;
+  date?: string;
+  amount: number;
+  note?: string | null;
+  treasury?: string | null;
+  category?: string | null;
+  /** ناولون: اسم السائق في كشف السائقين */
+  driverName?: string;
+  /** جمرك: مكتب التخليص */
+  office?: { id: string; name: string } | null;
+  /** ناولون فاتورة البيع — يتعدّل من الفاتورة */
+  readOnly?: boolean;
+}
+export interface ShippingCell { total: number; lines: ShippingCellLine[] }
+export interface ShippingGridRow {
+  id: string; no: string; date: string; clientName: string;
+  vehicleNo: string | null; trailerNo: string | null; vehicleLabel: string | null; driverName: string | null;
+  invoice: { id: string; no: string } | null;
+  deal: { id: string; no: string } | null;
+  revenue: number;
+  freight: ShippingCell; customs: ShippingCell;
+  loading: ShippingCell; shifting: ShippingCell; eviction: ShippingCell; other: ShippingCell;
+  costs: number; profit: number;
+}
+export interface ShippingExpenseDto { shipKind: ShipKind; amount: number; date: string; treasuryId: string; note?: string }

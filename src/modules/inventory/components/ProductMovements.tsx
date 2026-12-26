@@ -16,6 +16,18 @@ const KIND_LABEL: Record<ProductMovement['kind'], string> = {
   LOAN: 'خروج (إعارة)',
   LOAN_RETURN: 'دخول (رجوع إعارة)',
 };
+// أول يوم في الشهر الحالي بصيغة YYYY-MM-DD (توقيت محلي)
+function startOfMonthISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+}
+// يوم الحركة بالتوقيت المحلي YYYY-MM-DD، للمقارنة مع خانات التاريخ
+function localDay(iso: string) {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+const dateInputStyle = { padding: '8px 10px', border: '1.5px solid var(--line)', borderRadius: 10 } as const;
+
 const IN_KINDS = new Set<ProductMovement['kind']>(['PURCHASE', 'SALE_RETURN', 'ADJUSTMENT_IN', 'LOAN_RETURN']);
 
 export function ProductMovements({ productId, name, onBack, backLabel = 'رجوع للمخزن' }: {
@@ -32,12 +44,20 @@ export function ProductMovements({ productId, name, onBack, backLabel = 'رجو�
   const product = products?.data.find((p) => p.id === productId);
   const [tab, setTab] = useState<'all' | 'in' | 'out'>('all');
   const [q, setQ] = useState('');
+  // افتراضيًا الكارت من أول الشهر، و«كل الفترة» بتفتح التاريخ كله.
+  // الفلترة في العرض بس، فـ«الرصيد بعدها» بيفضل محسوب على كل الحركات.
+  const [from, setFrom] = useState(startOfMonthISO());
+  const [to, setTo] = useState('');
+  const inPeriod = data.filter((r) => {
+    const day = localDay(r.date);
+    return (!from || day >= from) && (!to || day <= to);
+  });
 
-  const bought = data.filter((r) => r.kind === 'PURCHASE').reduce((s, r) => s + r.qty, 0);
-  const sold = data.filter((r) => r.kind === 'SALE').reduce((s, r) => s + r.qty, 0);
+  const bought = inPeriod.filter((r) => r.kind === 'PURCHASE').reduce((s, r) => s + r.qty, 0);
+  const sold = inPeriod.filter((r) => r.kind === 'SALE').reduce((s, r) => s + r.qty, 0);
 
-  const persons = Array.from(new Set(data.map((r) => r.party).filter(Boolean))).map((n) => ({ id: n as string, name: n as string }));
-  const filtered = data.filter((r) =>
+  const persons = Array.from(new Set(inPeriod.map((r) => r.party).filter(Boolean))).map((n) => ({ id: n as string, name: n as string }));
+  const filtered = inPeriod.filter((r) =>
     (tab === 'all' || (tab === 'in' && IN_KINDS.has(r.kind)) || (tab === 'out' && !IN_KINDS.has(r.kind))) &&
     (!q.trim() || (r.party ?? '').includes(q.trim())),
   );
@@ -109,6 +129,14 @@ export function ProductMovements({ productId, name, onBack, backLabel = 'رجو�
       </StatsGrid>
 
       <div className="toolbar">
+        <span style={{ fontSize: 13 }}>من</span>
+        <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} style={dateInputStyle} />
+        <span style={{ fontSize: 13 }}>إلى</span>
+        <input type="date" value={to} onChange={(e) => setTo(e.target.value)} style={dateInputStyle} />
+        {(from || to) && <button className="btn btn-ghost btn-sm" onClick={() => { setFrom(''); setTo(''); }}>كل الفترة</button>}
+      </div>
+
+      <div className="toolbar">
         <SegmentedControl
           value={tab}
           onChange={setTab}
@@ -117,7 +145,7 @@ export function ProductMovements({ productId, name, onBack, backLabel = 'رجو�
         <div style={{ minWidth: 200 }}><Combobox options={persons} value={q} onChange={setQ} placeholder="اكتب واختر شخص…" /></div>
       </div>
 
-      {isLoading ? <Spinner /> : <DataTable columns={cols} rows={filtered} rowKey={(r) => r.id} emptyText="لا توجد حركات لهذا الصنف" />}
+      {isLoading ? <Spinner /> : <DataTable columns={cols} rows={filtered} rowKey={(r) => r.id} emptyText={from || to ? 'لا توجد حركات في هذه الفترة' : 'لا توجد حركات لهذا الصنف'} />}
     </>
   );
 }

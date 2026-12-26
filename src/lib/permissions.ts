@@ -51,6 +51,7 @@ export const PERMISSIONS: PermGroup[] = [
       { key: 'manifests.shipping',    label: 'تكاليف الشحن في كشف العربية (جمرك وتخليص وربط البنود)' },
     ],
   },
+  { page: 'shipping', label: 'الشحن (تكاليف العربيات)', actions: [] },
   { page: 'driver-trips', label: 'كشف السائقين', actions: [] },
   {
     page: 'clearance', label: 'مكاتب التخليص', actions: [
@@ -62,10 +63,9 @@ export const PERMISSIONS: PermGroup[] = [
     ],
   },
   {
-    page: 'requests', label: 'طلبيات العملاء', actions: [
-      { key: 'requests.create',  label: 'إنشاء طلبية' },
-      { key: 'requests.receive', label: 'تسجيل وارد' },
-      { key: 'requests.delete',  label: 'حذف' },
+    page: 'contractors', label: 'النوالين الداخلية', actions: [
+      { key: 'contractors.edit', label: 'إضافة وتعديل المقاولين والنقلات' },
+      { key: 'contractors.pay',  label: 'دفعة لمقاول' },
     ],
   },
   { page: 'ledger', label: 'كشف الحساب', actions: [] },

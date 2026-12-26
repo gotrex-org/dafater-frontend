@@ -1,7 +1,7 @@
 export type EntryType = 'collect' | 'paySupplier' | 'expense' | 'cash' | 'transfer' | 'adjust' | 'unknownCollect' | 'deposit' | 'withdraw' | 'partyTransfer';
 
 export type CashDir = 'out' | 'in';
-export type CashTarget = 'client' | 'supplier' | 'warehouse' | 'external' | 'goods' | 'settlement' | 'account' | 'custody';
+export type CashTarget = 'client' | 'supplier' | 'warehouse' | 'external' | 'goods' | 'settlement' | 'account' | 'custody' | 'shipping';
 export type GoodsMode = 'invoices' | 'products' | 'count';
 export interface GoodsItem { productId: string; count?: number }
 
@@ -41,6 +41,8 @@ export interface PostEntryDto {
   freightProductId?: string;
   // مصروف مربوط بعربية (تحميل/شفتنة) — يظهر في تكاليف الشحن في كشفها
   manifestId?: string;
+  /** جهة «شحن»: نوع مصروف العربية */
+  shipKind?: 'LOADING' | 'SHIFTING' | 'EVICTION' | 'OTHER';
 }
 
 /** صنف في فاتورة شراء، لتحميل الناولون الداخلي عليه */

@@ -273,6 +273,8 @@ export function EntryForm() {
   const [warehouseId, setWarehouseId] = useState('');
   const [cashDir, setCashDir] = useState<CashDir>('out');
   const [cashTarget, setCashTarget] = useState<CashTarget>('warehouse');
+  // جهة «شحن»: نوع مصروف العربية (تحميل/شفتنة/تطريد/مصاريف)
+  const [shipKind, setShipKind] = useState<'LOADING' | 'SHIFTING' | 'EVICTION' | 'OTHER'>('LOADING');
   const showFreightPicker = type === 'cash' && cashDir === 'out' && (cashTarget === 'warehouse' || cashTarget === 'external') && freightCategory;
   const [goodsMode, setGoodsMode] = useState<GoodsMode>('invoices');
   const [invoiceIds, setInvoiceIds] = useState<string[]>([]);
@@ -378,6 +380,7 @@ export function EntryForm() {
       if (custodySettleCategory && !categoryId) return setError('اختر بند المصروف');
       if (cashTarget === 'warehouse' && !warehouseId) return setError('اختر المخزن');
       if (cashTarget === 'external' && !categoryId) return setError('اختر بند المصروف الخارجي');
+      if (cashTarget === 'shipping' && !manifestId) return setError('اختر العربية');
       postEntry.mutate(
         {
           type: 'cash', date, amount: Number(amount),
@@ -388,7 +391,8 @@ export function EntryForm() {
           custodyDest: cashTarget === 'custody' && cashDir === 'in' ? custodyDest : undefined,
           warehouseId: (cashTarget === 'warehouse' || cashTarget === 'goods') ? warehouseId || undefined : undefined,
           categoryId: (cashTarget === 'warehouse' || cashTarget === 'external' || custodySettleCategory) ? categoryId || undefined : undefined,
-          manifestId: (cashTarget === 'warehouse' || cashTarget === 'external') && vehicleCategory && manifestId ? manifestId : undefined,
+          manifestId: cashTarget === 'shipping' ? manifestId : (cashTarget === 'warehouse' || cashTarget === 'external') && vehicleCategory && manifestId ? manifestId : undefined,
+          shipKind: cashTarget === 'shipping' ? shipKind : undefined,
           ...(showFreightPicker && freightLine ? { freightInvoiceId: freightLine.invoiceId, freightProductId: freightLine.productId } : {}),
           ...(cashTarget === 'goods' ? {
             goodsMode,
@@ -516,6 +520,8 @@ export function EntryForm() {
                       <option value="supplier">مورد</option>
                       <option value="warehouse">مصاريف مخزن</option>
                       <option value="external">مصاريف خارجية</option>
+                      <option value="shipping">شحن (مصاريف عربية)</option>
+                      <option value="shipping">شحن (مصاريف عربية)</option>
                       <option value="goods">بضاعة</option>
                       <option value="custody">عهدة</option>
                       <option value="account">تسوية حساب</option>
@@ -607,6 +613,33 @@ export function EntryForm() {
                     <Field label="تحميل الناولون على صنف (اختياري)" full>
                       <FreightLinePicker value={freightLine} onChange={setFreightLine} />
                     </Field>
+                  )}
+
+                  {cashTarget === 'shipping' && (
+                    <>
+                      <Field label="نوع المصروف">
+                        <select value={shipKind} onChange={(e) => setShipKind(e.target.value as typeof shipKind)}>
+                          <option value="LOADING">تحميل</option>
+                          <option value="SHIFTING">شفتنة</option>
+                          <option value="EVICTION">تطريد</option>
+                          <option value="OTHER">مصاريف</option>
+                        </select>
+                      </Field>
+                      <Field label="العربية" full>
+                        <Combobox
+                          options={(vehiclesPage?.data ?? []).map((m) => ({
+                            id: m.id,
+                            name: `كشف ${m.no} — ${[m.vehicleNo, m.trailerNo].filter(Boolean).join(' / ') || 'بدون رقم'} — ${m.clientName} — ${fmtDate(m.date)}`,
+                          }))}
+                          value={manifestId}
+                          onChange={setManifestId}
+                          placeholder="اختر العربية"
+                        />
+                      </Field>
+                      <div className="muted" style={{ fontSize: 12.5, gridColumn: '1 / -1' }}>
+                        المبلغ يدخل تكاليف العربية في صفحة «الشحن» وكشف العربية وربح الشحن.
+                      </div>
+                    </>
                   )}
 
                   {(cashTarget === 'warehouse' || cashTarget === 'external') && vehicleCategory && (
