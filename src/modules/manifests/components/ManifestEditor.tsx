@@ -14,6 +14,8 @@ import { useInvoices } from '../../invoices/hooks';
 import { useDeals } from '../../deals/hooks';
 import { useAddLoading, useCreateManifest, useUpdateManifest } from '../hooks';
 import { manifestsApi } from '../api';
+import { invoicesApi } from '../../invoices/api';
+import { dealsApi } from '../../deals/api';
 import { DriverTripEditor } from '../../driver-trips/components/DriverTripEditor';
 import { DriverCombo } from '../../drivers/components/DriverCombo';
 import { useAddClearanceExpense, useClearanceAgents } from '../../clearance/hooks';
@@ -125,6 +127,37 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest }: Props)
   const [customsAmount, setCustomsAmount] = useState('');
   const [customsNote, setCustomsNote] = useState('');
   const withCustoms = !isEdit && isOurs && canCustoms && customsOn && !!Number(customsAmount);
+
+  // اختيار الفاتورة (أو البيع الخارجي) المرتبطة بينزّل أصنافها في الكشف تلقائياً — الصنف المكرر
+  // في أكثر من سطر بيتجمع، وبنود الخدمة مالهاش حمولة. لو في أصناف مكتوبة بنسأل قبل الاستبدال.
+  const [docItemsErr, setDocItemsErr] = useState('');
+  const [loadingDocItems, setLoadingDocItems] = useState(false);
+  const pickLink = async (value: string) => {
+    setLink(value);
+    setDocItemsErr('');
+    if (!value) return;
+    setLoadingDocItems(true);
+    try {
+      const lines: { name: string; qty: number }[] = value.startsWith('inv:')
+        ? (await invoicesApi.get(value.slice(4))).items
+            .filter((it) => it.product?.name)
+            .map((it) => ({ name: it.product!.name, qty: Number(it.qty) || 0 }))
+        : (await dealsApi.getById(value.slice(5))).items
+            .filter((it) => it.product?.name && !it.product.service)
+            .map((it) => ({ name: it.product!.name, qty: Number(it.qty) || 0 }));
+      const merged = new Map<string, number>();
+      for (const l of lines) if (l.qty > 0) merged.set(l.name, (merged.get(l.name) ?? 0) + l.qty);
+      if (!merged.size) return;
+      const next = [...merged].map(([name, qty]) => ({ name, qty }));
+      const hasTyped = items.some((it) => it.name.trim() || it.qty);
+      if (hasTyped && !window.confirm('استبدال الأصناف المكتوبة في الكشف بأصناف الفاتورة؟')) return;
+      setItems(next);
+    } catch (e: any) {
+      setDocItemsErr(e?.message || 'تعذر تحميل أصناف الفاتورة');
+    } finally {
+      setLoadingDocItems(false);
+    }
+  };
 
   const setItem = (i: number, patch: Partial<ManifestItem>) =>
     setItems((its) => its.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
@@ -281,8 +314,8 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest }: Props)
           <Field label="الفاتورة المرتبطة">
             <select
               value={link}
-              onChange={(e) => setLink(e.target.value)}
-              disabled={!clientName.trim() || loadingInvoices || loadingDeals}
+              onChange={(e) => pickLink(e.target.value)}
+              disabled={!clientName.trim() || loadingInvoices || loadingDeals || loadingDocItems}
               style={{ width: '100%', padding: '11px 12px', border: '1.5px solid var(--line)', borderRadius: 10, background: '#fff' }}
             >
               <option value="">
@@ -310,6 +343,8 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest }: Props)
                 <option value={link}>بيع خارجي{manifest?.deal?.no ? ` رقم ${manifest.deal.no}` : ''}</option>
               )}
             </select>
+            {loadingDocItems && <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>جاري تحميل أصناف الفاتورة…</div>}
+            {docItemsErr && <div className="err-text" style={{ fontSize: 12, marginTop: 4 }}>{docItemsErr}</div>}
           </Field>
           {/* نوع العربية هو اللي بيحدد السلسلة: من عندنا → كشف سائق وتخليص وجمارك،
               مكتب العميل → اسم المكتب وبس. */}
