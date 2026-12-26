@@ -165,7 +165,7 @@ export interface LoadingRow {
   kind: 'LOADING' | 'PAYMENT' | 'OTHER';
   credit: number; debit: number; balance: number;
   treasury: string | null;
-  manifest: { uid: string; no: string; vehicleNo: string | null; trailerNo: string | null; vehicleLabel: string | null; clientName: string } | null;
+  manifest: { uid: string; no: string; vehicleNo: string | null; trailerNo: string | null; vehicleLabel: string | null; clientName: string; items: { name: string; qty: number }[] } | null;
 }
 export interface LoadingStatement {
   account: { id: string; name: string };

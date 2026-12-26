@@ -1,174 +1,164 @@
 'use client';
 
 import { useState } from 'react';
-import { EGP, fmtDate, todayISO } from '@/lib/format';
-import { Field, MoneyInput, Spinner } from '@/components/common';
+import { EGP, QTY, fmtDate, todayISO } from '@/lib/format';
+import { MoneyInput, Spinner } from '@/components/common';
 import { useAllTreasury } from '../../treasury/hooks';
 import { useLoadingStatement, usePayLoading, useRemoveLoadingPayment, useRemoveShippingExpense } from '../hooks';
 import type { LoadingRow } from '../dtos';
 
 /**
- * تاب «مصروفات التحميل»: حساب واحد. تحميل كل عربية (من رسالة «إضافة تحميل» أو من خانة «تحميل»
- * على الحساب) يزيد الرصيد، والسداد من الخزنة (هنا أو من صرف النقدية) يقلّله.
+ * تاب «مصروفات التحميل» بنفس شكل حساب المقاول في النوالين الداخلية: الرصيد (له أو عليه) فوق،
+ * وتحته العربيات المترحّلة من كشوفات العربيات («إضافة تحميل؟» ← نعم) والسداد من الخزنة.
  */
-const selectStyle = { width: '100%', padding: '11px 12px', border: '1.5px solid var(--line)', borderRadius: 10, background: '#fff' };
+const inputStyle = { padding: '8px 10px', border: '1.5px solid var(--line)', borderRadius: 10, fontSize: 13 } as const;
 const plate = (m: NonNullable<LoadingRow['manifest']>) =>
   [m.vehicleNo, m.trailerNo].filter(Boolean).join(' / ') || m.vehicleLabel || 'بدون رقم';
 
-/** الرصيد بصيغة كشف الحساب: موجب = له (مستحق للتحميل)، سالب = عليه (مسدّد زيادة). */
-function BalanceText({ value, big }: { value: number; big?: boolean }) {
-  if (Math.abs(value) < 0.005) return <span className="num">0</span>;
-  const owed = value > 0;
+function startOfMonthISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+}
+
+/** الرصيد بالكلام: موجب = له، سالب = عليه. */
+function DueText({ due, size = 15 }: { due: number; size?: number }) {
+  if (Math.abs(due) < 0.005) return <span className="muted" style={{ fontSize: size }}>لا يوجد رصيد</span>;
   return (
-    <span className={`num ${owed ? 'cre' : 'deb'}`} style={big ? { fontSize: 26, fontWeight: 800 } : { fontWeight: 700 }}>
-      {EGP(Math.abs(value))} <span style={{ fontSize: big ? 16 : 12 }}>{owed ? 'له' : 'عليه'}</span>
+    <span className={due > 0 ? 'cre' : 'deb'} style={{ fontSize: size, fontWeight: 800 }}>
+      {due > 0 ? 'له' : 'عليه'} <span className="num">{EGP(Math.abs(due))}</span>
     </span>
   );
 }
 
-export function LoadingPanel({ from, to, editable }: { from: string; to: string; editable: boolean }) {
-  const { data, isLoading } = useLoadingStatement(from, to);
+export function LoadingPanel({ editable }: { editable: boolean }) {
+  const [from, setFrom] = useState(startOfMonthISO());
+  const [to, setTo] = useState('');
+  const [paying, setPaying] = useState(false);
+  const { data, isLoading } = useLoadingStatement(from || undefined, to || undefined);
   const removePay = useRemoveLoadingPayment();
   const removeLoad = useRemoveShippingExpense();
   const [err, setErr] = useState('');
-  const [paying, setPaying] = useState(false);
 
   if (isLoading || !data) return <Spinner />;
 
-  const del = (r: LoadingRow) => {
-    if (!confirm(`حذف ${EGP(r.credit || r.debit)}؟`)) return;
+  const removeRow = (r: LoadingRow) => {
     setErr('');
-    const m = r.kind === 'PAYMENT' ? removePay : removeLoad;
-    m.mutate(r.id, { onError: (e: any) => setErr(e?.message || 'تعذر الحذف') });
+    const onError = (e: any) => setErr(e?.message || 'تعذر الحذف');
+    if (r.kind === 'PAYMENT') {
+      if (window.confirm(`حذف السداد ${EGP(r.debit)}؟ سيرجع المبلغ للخزنة.`)) removePay.mutate(r.id, { onError });
+    } else if (window.confirm(`حذف تحميل العربية ${EGP(r.credit)}؟ سيُخصم من الرصيد ومن تكاليف العربية.`)) {
+      removeLoad.mutate(r.id, { onError });
+    }
   };
-  const deleting = (removePay.isPending ? removePay.variables : removeLoad.isPending ? removeLoad.variables : null) as string | null;
-  const vehicles = data.rows.filter((r) => r.kind === 'LOADING').length;
-  const cols = editable ? 7 : 6;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div className="card" style={{ padding: 18, display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', justifyContent: 'space-between' }}>
-        <div>
-          <div className="muted" style={{ fontSize: 13 }}>{data.account.name} — الرصيد الحالي</div>
-          <BalanceText value={data.balance} big />
-        </div>
-        <div style={{ display: 'flex', gap: 22, fontSize: 13.5, flexWrap: 'wrap' }}>
-          <div><span className="muted">تحميل الفترة</span><br /><b className="num cre">{EGP(data.loaded)}</b> <span className="muted">({vehicles} عربية)</span></div>
-          <div><span className="muted">المسدّد في الفترة</span><br /><b className="num deb">{EGP(data.paid)}</b></div>
+    <>
+      <div style={{ margin: '4px 0 12px' }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+          <span style={{ fontSize: 17, fontWeight: 700 }}>الرصيد</span>
+          <DueText due={data.balance} size={28} />
         </div>
         {editable && (
-          <button type="button" className={`btn btn-sm ${paying ? 'btn-ghost' : 'btn-primary'}`} onClick={() => setPaying((v) => !v)}>
-            {paying ? 'إغلاق' : '+ سداد'}
-          </button>
+          <div className="no-print" style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+            <button className="btn btn-primary btn-sm" onClick={() => setPaying((p) => !p)}>{paying ? '× إلغاء' : '+ سداد'}</button>
+          </div>
         )}
       </div>
 
-      {editable && paying && <PayForm balance={data.balance} onDone={() => setPaying(false)} />}
+      {editable && paying && <PayForm onDone={() => setPaying(false)} />}
+      {err && <div className="err-text" style={{ marginBottom: 8 }}>{err}</div>}
 
-      <div className="card ledger-sheet">
-        <div className="tbl-wrap">
-          <table className="lg-tbl">
+      <div className="toolbar no-print" style={{ flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 13, marginInlineStart: 'auto' }}>من</span>
+        <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} style={inputStyle} />
+        <span style={{ fontSize: 13 }}>إلى</span>
+        <input type="date" value={to} onChange={(e) => setTo(e.target.value)} style={inputStyle} />
+        {(from || to) && <button className="btn btn-ghost btn-sm" onClick={() => { setFrom(''); setTo(''); }}>كل الفترة</button>}
+      </div>
+
+      {!data.rows.length ? (
+        <div className="card" style={{ padding: 16 }}>
+          <span className="muted">{from || to ? 'لا توجد حركات في هذه الفترة' : 'لا توجد عربيات عليها تحميل حتى الآن'}</span>
+        </div>
+      ) : (
+        <div className="card tbl-wrap">
+          <table>
             <thead>
               <tr>
-                <th>التاريخ</th><th>النوع</th><th>العربية / البيان</th><th>مدين (عليه)</th><th>دائن (له)</th><th>الرصيد</th>
-                {editable && <th />}
+                <th>التاريخ</th><th>العربية / البيان</th><th className="num">الحمولة (كرتونة)</th>
+                <th className="num">له (تحميل)</th><th className="num">عليه (سداد)</th><th className="num">الرصيد</th>
+                <th className="no-print"></th>
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td />
-                <td colSpan={4}><b>رصيد سابق</b></td>
-                <td><BalanceText value={data.opening} /></td>
-                {editable && <td />}
-              </tr>
-              {data.rows.map((r) => (
-                <tr key={r.id}>
-                  <td>
-                    {fmtDate(r.date)}
-                    {r.manifest && <span className="muted" style={{ fontSize: 11, display: 'block' }}>كشف {r.manifest.no}</span>}
-                  </td>
-                  <td>{r.kind === 'LOADING' ? 'تحميل عربية' : r.kind === 'PAYMENT' ? 'سداد' : r.type}</td>
-                  <td style={{ fontWeight: 600 }}>
-                    {r.manifest ? (
-                      <>
-                        {plate(r.manifest)} <span className="muted" style={{ fontWeight: 400 }}>· {r.manifest.clientName}</span>
-                      </>
-                    ) : r.kind === 'PAYMENT' && r.treasury ? `من خزنة ${r.treasury}` : null}
-                    {r.note && <div className="muted" style={{ fontSize: 12, fontWeight: 400 }}>{r.note}</div>}
-                  </td>
-                  <td className="num deb">{r.debit ? EGP(r.debit) : ''}</td>
-                  <td className="num cre">{r.credit ? EGP(r.credit) : ''}</td>
-                  <td><BalanceText value={r.balance} /></td>
-                  {editable && (
-                    <td style={{ width: 70 }}>
-                      {r.kind !== 'OTHER' && (
-                        <button type="button" className="btn btn-ghost btn-sm" disabled={deleting === r.id} onClick={() => del(r)}>
-                          {deleting === r.id ? '…' : 'حذف'}
-                        </button>
-                      )}
+              {data.rows.map((r) => {
+                const m = r.manifest;
+                const cartons = m ? m.items.reduce((s, it) => s + (it.qty || 0), 0) : 0;
+                return (
+                  <tr key={r.id}>
+                    <td className="muted">{fmtDate(r.date)}</td>
+                    <td>
+                      {m ? (
+                        <>
+                          <b>{plate(m)}</b>
+                          <div className="muted" style={{ fontSize: 11.5 }}>كشف <span className="num">{m.no}</span> · {m.clientName}</div>
+                          {m.items.map((it, i) => (
+                            <div key={i} className="muted" style={{ fontSize: 11.5 }}>{it.name} · <span className="num">{QTY(it.qty)}</span> كرتونة</div>
+                          ))}
+                        </>
+                      ) : r.kind === 'PAYMENT' ? <span>سداد{r.treasury ? ` من ${r.treasury}` : ''}</span>
+                        : r.kind === 'LOADING' ? <span>تحميل (كشف محذوف)</span> : <span>{r.type}</span>}
+                      {r.note && <div className="muted" style={{ fontSize: 11.5 }}>{r.note}</div>}
                     </td>
-                  )}
-                </tr>
-              ))}
-              {!data.rows.length && <tr><td colSpan={cols} className="empty">لا توجد عربيات عليها تحميل في هذه الفترة</td></tr>}
-              <tr className="mf-total">
-                <td colSpan={3} style={{ fontWeight: 800 }}>الإجمالي</td>
-                <td className="num deb">{EGP(data.paid)}</td>
-                <td className="num cre">{EGP(data.loaded)}</td>
-                <td><BalanceText value={data.closing} /></td>
-                {editable && <td />}
-              </tr>
+                    <td className="num">{m ? QTY(cartons) : '—'}</td>
+                    <td className="num cre">{r.credit ? EGP(r.credit) : '—'}</td>
+                    <td className="num deb">{r.debit ? EGP(r.debit) : '—'}</td>
+                    <td className="num"><DueText due={r.balance} size={13} /></td>
+                    <td className="no-print">
+                      {editable && r.kind !== 'OTHER' && <button className="btn btn-ghost btn-sm" onClick={() => removeRow(r)}>حذف</button>}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
-      </div>
-      {err && <div className="deb" style={{ fontSize: 13, fontWeight: 600 }}>{err}</div>}
-      <div className="muted" style={{ fontSize: 12.5 }}>
-        كل عربية تم اختيار «نعم» لها في رسالة «إضافة تحميل؟» تظهر هنا بمبلغها (له). السداد من الخزنة يظهر عليه،
-        ولا يُحسب مصروفاً مرة ثانية. يمكن السداد أيضاً من «صرف وتوريد النقدية» ← الجهة «مصروفات التحميل».
-      </div>
-    </div>
+      )}
+    </>
   );
 }
 
-function PayForm({ balance, onDone }: { balance: number; onDone: () => void }) {
-  const { data: treasury } = useAllTreasury();
+function PayForm({ onDone }: { onDone: () => void }) {
   const pay = usePayLoading();
+  const { data: treasury } = useAllTreasury();
+  const egp = (treasury?.data ?? []).filter((t) => t.currency === 'EGP');
+  const [date, setDate] = useState(todayISO());
   const [amount, setAmount] = useState('');
   const [treasuryId, setTreasuryId] = useState('');
-  const [date, setDate] = useState(todayISO());
   const [note, setNote] = useState('');
   const [err, setErr] = useState('');
-  const egp = (treasury?.data ?? []).filter((t) => t.currency === 'EGP');
 
   const save = () => {
     setErr('');
     if (!(Number(amount) > 0)) return setErr('اكتب المبلغ');
-    if (!treasuryId) return setErr('اختر الخزنة التي يخرج منها المبلغ');
+    if (!treasuryId) return setErr('اختر الخزنة');
     pay.mutate(
-      { amount: Number(amount), treasuryId, date, note: note.trim() || undefined },
-      { onSuccess: () => { setAmount(''); setNote(''); onDone(); }, onError: (e: any) => setErr(e?.message || 'تعذر الحفظ') },
+      { date, amount: Number(amount), treasuryId, note: note.trim() || undefined },
+      { onSuccess: onDone, onError: (e: any) => setErr(e?.message || 'تعذر الحفظ') },
     );
   };
 
   return (
-    <div className="card" style={{ padding: 12 }}>
-      <b style={{ display: 'block', marginBottom: 8 }}>سداد من الرصيد</b>
-      <div className="form-grid">
-        <Field label="المبلغ"><MoneyInput value={amount} onChange={setAmount} placeholder={balance > 0 ? String(Math.round(balance * 100) / 100) : '0.00'} /></Field>
-        <Field label="الخزنة">
-          <select value={treasuryId} onChange={(e) => setTreasuryId(e.target.value)} style={selectStyle}>
-            <option value="">اختر الخزنة</option>
-            {egp.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
-        </Field>
-        <Field label="التاريخ"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-        <Field label="البيان (اختياري)"><input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
-        <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-          <button type="button" className="btn btn-primary btn-sm" onClick={save} disabled={pay.isPending}>{pay.isPending ? '…' : 'سداد'}</button>
-        </div>
-      </div>
-      {err && <div className="deb" style={{ fontSize: 13, fontWeight: 600, marginTop: 6 }}>{err}</div>}
+    <div className="card no-print" style={{ marginBottom: 12, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+      <input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={inputStyle} />
+      <MoneyInput value={amount} onChange={setAmount} placeholder="المبلغ" style={{ ...inputStyle, maxWidth: 150 }} />
+      <select value={treasuryId} onChange={(e) => setTreasuryId(e.target.value)} style={{ ...inputStyle, background: '#fff' }}>
+        <option value="">اختر الخزنة…</option>
+        {egp.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+      </select>
+      <input placeholder="ملاحظة (اختياري)" value={note} onChange={(e) => setNote(e.target.value)} style={{ ...inputStyle, flex: 1, minWidth: 140 }} />
+      <button className="btn btn-primary btn-sm" onClick={save} disabled={pay.isPending}>حفظ السداد</button>
+      {err && <span className="err-text">{err}</span>}
     </div>
   );
 }

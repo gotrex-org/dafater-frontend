@@ -81,17 +81,17 @@ export function ShippingView() {
           onChange={(v) => { setTab(v); setOpen(null); }}
         />
       </div>
+      {tab === 'vehicles' && (
       <div className="card" style={{ padding: 12, marginBottom: 12, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
         <Field label="من"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
         <Field label="إلى"><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
-        {tab === 'vehicles' && (
-          <div style={{ flex: '1 1 220px' }}>
+        <div style={{ flex: '1 1 220px' }}>
           <Field label="بحث"><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="رقم العربية أو السائق أو العميل أو الكشف" /></Field>
         </div>
-        )}
       </div>
+      )}
 
-      {tab === 'loading' ? <LoadingPanel from={from} to={to} editable={editable} /> : isLoading ? <Spinner /> : !rows.length ? (
+      {tab === 'loading' ? <LoadingPanel editable={editable} /> : isLoading ? <Spinner /> : !rows.length ? (
         <div className="empty">لا توجد عربيات في هذه الفترة</div>
       ) : (
         <div className="tbl-wrap">
