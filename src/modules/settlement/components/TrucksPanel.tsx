@@ -82,6 +82,7 @@ export function TrucksTable(
       </div>
       <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
         كل بيع يُصرف من أقدم بضاعة في المخزن أولاً. ربح ما خرج من الفاتورة = البيع − سعر الشراء فيها
+        − مستحق التصفية الثابتة المرحّل على نفس الصنف
         {partner.cartonExpense ? ` − مصروف التشغيل ${EGP(partner.cartonExpense)} للكرتونة` : ''}،
         والكمية المتبقية لا تُحسب حتى تُباع.
       </div>
@@ -186,6 +187,8 @@ export function TruckDetailModal(
 ) {
   const isAdmin = useSettlementAdmin();
   const { data: t, isLoading } = useTruck(partner.id, id);
+  // مستحق تصفية ثابتة مرحّل على صنف من هذه الفاتورة يُخصم من الربح قبل النصيب
+  const hasFixed = !!t?.sales.some((s) => s.fixedDue > 0);
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -288,6 +291,7 @@ export function TruckDetailModal(
                         <th className="num">الكمية</th>
                         <th className="num">سعر البيع</th>
                         <th className="num">سعر الشراء</th>
+                        {hasFixed && <th className="num">التصفية الثابتة</th>}
                         {partner.cartonExpense > 0 && <th className="num">مصروف التشغيل</th>}
                         <th className="num">الربح</th>
                       </tr>
@@ -297,7 +301,7 @@ export function TruckDetailModal(
                         <tr key={i} style={s.countedElsewhere ? { opacity: 0.55 } : undefined}>
                           <td>
                             #{s.invoiceNo}
-                            {s.countedElsewhere && <div className="muted" style={{ fontSize: 11 }}>محسوبة في «الفواتير»</div>}
+                            {s.countedElsewhere && <div className="muted" style={{ fontSize: 11 }}>محسوبة في «فواتير بيع (الطريقة السابقة)»</div>}
                           </td>
                           <td>{fmtDate(s.date)}</td>
                           <td>{s.clientName || '—'}</td>
@@ -308,6 +312,7 @@ export function TruckDetailModal(
                           <td className="num">{QTY(s.qty)}</td>
                           <td className="num">{s.salePrice === null ? '—' : EGP(s.salePrice)}</td>
                           <td className="num">{s.unitPrice === null ? '—' : EGP(s.unitPrice)}</td>
+                          {hasFixed && <td className="num">{s.fixedDue ? EGP(s.fixedDue) : '—'}</td>}
                           {partner.cartonExpense > 0 && <td className="num">{EGP(s.opExpense)}</td>}
                           <td className="num" style={{ color: tone(s.profit) }}>{signed(s.profit)}</td>
                         </tr>

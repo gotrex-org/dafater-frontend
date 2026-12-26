@@ -460,6 +460,8 @@ export interface TruckProduct {
   left: number;
   prevPrice: number | null;
   prevInvoiceNo: string | null;
+  /** مستحق التصفية الثابتة للوحدة على الصنف في هذه الفاتورة — يُخصم من الربح */
+  fixedPerUnit: number;
 }
 
 export interface TruckSale {
@@ -473,6 +475,8 @@ export interface TruckSale {
   unitPrice: number | null;
   revenue: number | null;
   cost: number | null;
+  /** مستحق التصفية الثابتة المرحّل على هذه الكمية */
+  fixedDue: number;
   opExpense: number;
   profit: number | null;
   splitNote: string | null;
