@@ -10,6 +10,7 @@ import { partiesApi } from '../../parties/api';
 import { useAllProducts, useCreateProduct, useUpdateProduct, useLastPrices } from '../../products/hooks';
 import { useAllWarehouses, useWarehouseStock } from '../../warehouses/hooks';
 import { useAllTreasury } from '../../treasury/hooks';
+import { useContractors } from '../../contractors/hooks';
 import { ManifestEditor } from '../../manifests/components/ManifestEditor';
 import { useCreateInvoice, useUpdateInvoice } from '../hooks';
 import { invoicesApi } from '../api';
@@ -23,6 +24,8 @@ import type { InvoiceDraft } from '../draftTypes';
 interface Line {
   _key: number; productId: string; qty: string; price: string;
   freight: string; freightTreasuryId: string; freightNote: string; // ناولون — خزنة + بيان
+  // الناولون من خزنة، أو على مقاول (له على حسابه) ومعاه دفع اختياري الآن من خزنة.
+  freightBy?: 'treasury' | 'contractor'; freightContractorId?: string; freightPaid?: string;
   tea: string; teaTreasuryId: string; teaNote: string;             // شاي — خزنة + بيان
   commQty: string; commPrice: string; commPartyId: string; // عمولة = عدد × سعر لمين
   showFreight?: boolean; showTea?: boolean; showComm?: boolean; // أي إضافات مفعّلة من زر الثلاث نقاط
@@ -67,6 +70,9 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
     invoice?.treasury,
     ...(invoice?.items ?? []).flatMap((it) => [it.freightTreasury, it.teaTreasury]),
   ]);
+  // مقاولين النوالين الداخلية — لناولون الصنف على مقاول بدل الخزنة.
+  const { data: contractors } = useContractors();
+  const contractorOptions = withCurrent((contractors ?? []).map((c) => ({ id: c.id, name: c.name })), (invoice?.items ?? []).map((it) => it.freightContractor));
   const createInvoice = useCreateInvoice();
   const updateInvoice = useUpdateInvoice();
   const createProduct = useCreateProduct();
@@ -148,12 +154,14 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
     d?.lines?.length
       ? d.lines.map((l) => ({ _key: _nextKey++, productId: l.productId, qty: l.qty, price: l.price, bnd: l.bnd,
           freight: l.freight ?? '', freightTreasuryId: l.freightTreasuryId ?? '', freightNote: l.freightNote ?? '',
+          freightBy: l.freightContractorId ? 'contractor' : 'treasury', freightContractorId: l.freightContractorId ?? '', freightPaid: l.freightPaid ?? '',
           tea: l.tea ?? '', teaTreasuryId: l.teaTreasuryId ?? '', teaNote: l.teaNote ?? '',
           commQty: l.commQty ?? '', commPrice: l.commPrice ?? '', commPartyId: l.commPartyId ?? '',
           showFreight: !!l.freight, showTea: !!l.tea, showComm: !!(l.commQty || l.commPartyId) }))
       : invoice?.items.length
         ? invoice.items.map((it) => ({ _key: _nextKey++, productId: it.productId, qty: String(it.qty), price: String(it.price),
             freight: it.freight ? String(it.freight) : '', freightTreasuryId: it.freightTreasury?.id ?? '', freightNote: it.freightNote ?? '',
+            freightBy: it.freightContractor ? 'contractor' : 'treasury', freightContractorId: it.freightContractor?.id ?? '', freightPaid: it.freightPaid ? String(it.freightPaid) : '',
             tea: it.tea ? String(it.tea) : '', teaTreasuryId: it.teaTreasury?.id ?? '', teaNote: it.teaNote ?? '',
             commQty: it.commissionQty ? String(it.commissionQty) : '', commPrice: it.commissionPrice ? String(it.commissionPrice) : '',
             commPartyId: it.commissionParty?.id ?? '',
@@ -214,7 +222,7 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
       state: {
         no, date, partyId, directSale, warehouseId, treasuryId, paid, discount, fake, note,
         exchangeRate: '',
-        lines: lines.map((l) => ({ productId: l.productId, qty: l.qty, price: l.price, bnd: l.bnd, freight: l.freight, freightTreasuryId: l.freightTreasuryId, freightNote: l.freightNote, tea: l.tea, teaTreasuryId: l.teaTreasuryId, teaNote: l.teaNote, commQty: l.commQty, commPrice: l.commPrice, commPartyId: l.commPartyId })),
+        lines: lines.map((l) => ({ productId: l.productId, qty: l.qty, price: l.price, bnd: l.bnd, freight: l.freight, freightTreasuryId: l.freightTreasuryId, freightNote: l.freightNote, freightContractorId: l.freightBy === 'contractor' ? l.freightContractorId : undefined, freightPaid: l.freightBy === 'contractor' ? l.freightPaid : undefined, tea: l.tea, teaTreasuryId: l.teaTreasuryId, teaNote: l.teaNote, commQty: l.commQty, commPrice: l.commPrice, commPartyId: l.commPartyId })),
         charges: charges.map((c) => ({ chargeTypeId: c.chargeTypeId, qty: c.qty, price: c.price, note: c.note, manifestId: c.manifestId })),
       },
     };
@@ -295,7 +303,10 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
       .map((l) => ({
         productId: l.productId, qty: Number(l.qty), price: Number(l.price) || 0,
         freight: Number(l.freight) || 0,
-        ...(Number(l.freight) > 0 && l.freightTreasuryId ? { freightTreasuryId: l.freightTreasuryId } : {}),
+        ...(Number(l.freight) > 0 && l.freightBy === 'contractor' && l.freightContractorId
+          ? { freightContractorId: l.freightContractorId, freightPaid: Math.min(Number(l.freightPaid) || 0, Number(l.freight) || 0) }
+          : {}),
+        ...(Number(l.freight) > 0 && l.freightTreasuryId && (l.freightBy !== 'contractor' || Number(l.freightPaid) > 0) ? { freightTreasuryId: l.freightTreasuryId } : {}),
         ...(Number(l.freight) > 0 && l.freightNote.trim() ? { freightNote: l.freightNote.trim() } : {}),
         tea: Number(l.tea) || 0,
         ...(Number(l.tea) > 0 && l.teaTreasuryId ? { teaTreasuryId: l.teaTreasuryId } : {}),
@@ -316,8 +327,15 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
     if (items.length === 0 && chargesDto.length === 0) return setError('أضف صنفاً أو بند شحن واحداً على الأقل');
     if (paidNow > 0 && !treasuryId) return setError('حددت مبلغاً مدفوعاً. اختر الخزنة التي يخرج منها المبلغ أو يدخل إليها');
     // الناولون والشاي يخرجان من خزنة البند، أو من خزنة الفاتورة لو البند بدون خزنة.
+    {
+      const i = lines.filter((l) => l.productId && Number(l.qty) > 0)
+        .findIndex((l) => Number(l.freight) > 0 && l.freightBy === 'contractor' && !l.freightContractorId);
+      if (i >= 0) return setError(`الصنف رقم ${i + 1}: اختر المقاول الذي عليه الناولون`);
+    }
     if (willBeEffective && !treasuryId) {
-      const i = items.findIndex((it) => (it.freight > 0 && !it.freightTreasuryId) || (it.tea > 0 && !it.teaTreasuryId));
+      // على مقاول: الخزنة مطلوبة للجزء المدفوع الآن فقط.
+      const freightCash = (it: (typeof items)[number]) => ('freightContractorId' in it && it.freightContractorId ? (it.freightPaid ?? 0) : it.freight);
+      const i = items.findIndex((it) => (freightCash(it) > 0 && !it.freightTreasuryId) || (it.tea > 0 && !it.teaTreasuryId));
       if (i >= 0) return setError(`الصنف رقم ${i + 1}: حددت ناولوناً أو شاياً. اختر الخزنة التي يخرج منها المبلغ`);
     }
 
@@ -531,12 +549,41 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
                               <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                                 <span style={{ minWidth: 42, fontWeight: 700 }}>ناولون</span>
                                 <MoneyInput value={l.freight} onChange={(v) => setLine(i, { freight: v })} placeholder="مبلغ" style={{ width: 78 }} />
-                                <span className="muted" style={{ fontSize: 11 }}>من خزنة</span>
-                                <div style={{ width: 104 }}>
-                                  <Combobox options={treasuryOptions} value={l.freightTreasuryId} onChange={(id) => setLine(i, { freightTreasuryId: id })} placeholder="اختر الخزنة" />
-                                </div>
+                                <select
+                                  value={l.freightBy ?? 'treasury'}
+                                  onChange={(e) => setLine(i, { freightBy: e.target.value as 'treasury' | 'contractor', freightPaid: '' })}
+                                  style={{ padding: '6px 6px', border: '1.5px solid var(--line)', borderRadius: 8, fontSize: 12 }}
+                                >
+                                  <option value="treasury">من خزنة</option>
+                                  <option value="contractor">على مقاول</option>
+                                </select>
+                                {l.freightBy === 'contractor' ? (
+                                  <>
+                                    <div style={{ width: 120 }}>
+                                      <Combobox options={contractorOptions} value={l.freightContractorId ?? ''} onChange={(id) => setLine(i, { freightContractorId: id })} placeholder="اختر المقاول" />
+                                    </div>
+                                    <span className="muted" style={{ fontSize: 11 }}>دفع الآن</span>
+                                    <MoneyInput value={l.freightPaid ?? ''} onChange={(v) => setLine(i, { freightPaid: v })} placeholder="اختياري" style={{ width: 78 }} />
+                                    {Number(l.freightPaid) > 0 && (
+                                      <div style={{ width: 104 }}>
+                                        <Combobox options={treasuryOptions} value={l.freightTreasuryId} onChange={(id) => setLine(i, { freightTreasuryId: id })} placeholder="من خزنة" />
+                                      </div>
+                                    )}
+                                  </>
+                                ) : (
+                                  <div style={{ width: 104 }}>
+                                    <Combobox options={treasuryOptions} value={l.freightTreasuryId} onChange={(id) => setLine(i, { freightTreasuryId: id })} placeholder="اختر الخزنة" />
+                                  </div>
+                                )}
                                 <input value={l.freightNote} onChange={(e) => setLine(i, { freightNote: e.target.value })} placeholder="بيان" style={{ width: 120, padding: '7px 9px', border: '1.5px solid var(--line)', borderRadius: 8, fontSize: 13 }} />
-                                <button className="btn btn-ghost btn-sm" style={{ marginInlineStart: 'auto', color: 'var(--debit)' }} onClick={() => setLine(i, { showFreight: false, freight: '', freightTreasuryId: '', freightNote: '' })}>×</button>
+                                <button className="btn btn-ghost btn-sm" style={{ marginInlineStart: 'auto', color: 'var(--debit)' }} onClick={() => setLine(i, { showFreight: false, freight: '', freightTreasuryId: '', freightNote: '', freightBy: 'treasury', freightContractorId: '', freightPaid: '' })}>×</button>
+                                {l.freightBy === 'contractor' && Number(l.freight) > 0 && (
+                                  <div className="muted" style={{ fontSize: 11, flexBasis: '100%' }}>
+                                    {Number(l.freightPaid) > 0
+                                      ? `يُدفع ${EGP(Math.min(Number(l.freightPaid), Number(l.freight)))} الآن، والباقي ${EGP(Math.max(Number(l.freight) - Number(l.freightPaid), 0))} يُرحّل على حساب المقاول في النوالين الداخلية`
+                                      : 'بدون دفع: الناولون كله يُرحّل على حساب المقاول في النوالين الداخلية'}
+                                  </div>
+                                )}
                               </div>
                             )}
                             {l.showTea && (

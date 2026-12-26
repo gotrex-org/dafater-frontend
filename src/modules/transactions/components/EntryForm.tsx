@@ -14,7 +14,6 @@ import { useAllTreasury, useTreasuryNames } from '../../treasury/hooks';
 import { useAllWarehouses } from '../../warehouses/hooks';
 import { useAllExpenseCategories } from '../../expense-categories/hooks';
 import { useManifests } from '../../manifests/hooks';
-import { useAddContractorTrip, useContractors } from '../../contractors/hooks';
 import { ExpenseCategoriesManager } from '../../expense-categories/components/ExpenseCategoriesManager';
 import { WarehouseSchedulesManager } from '../../warehouse-expenses/components/WarehouseSchedulesManager';
 import { GoodsCostPicker } from './GoodsCostPicker';
@@ -270,11 +269,6 @@ export function EntryForm() {
   const categoryName = normalizeAr((cats?.data ?? []).find((c) => c.id === categoryId)?.name ?? '');
   const freightCategory = ['ناولون داخلي', 'نولون داخلي'].some((n) => categoryName.includes(normalizeAr(n)));
   const [freightLine, setFreightLine] = useState<FreightLine | null>(null);
-  // الناولون المحمّل على صنف: يخرج من خزنة، أو يتسجّل على مقاول (نقلة له، والمبلغ اختياري).
-  const [freightPayer, setFreightPayer] = useState<'treasury' | 'contractor'>('treasury');
-  const [contractorId, setContractorId] = useState('');
-  const { data: contractors } = useContractors();
-  const addContractorTrip = useAddContractorTrip();
   const { data: vehiclesPage } = useManifests({ pageSize: 200 });
   const [warehouseId, setWarehouseId] = useState('');
   const [cashDir, setCashDir] = useState<CashDir>('out');
@@ -282,7 +276,6 @@ export function EntryForm() {
   // جهة «شحن»: نوع مصروف العربية (تحميل/شفتنة/تطريد/مصاريف)
   const [shipKind, setShipKind] = useState<'LOADING' | 'SHIFTING' | 'EVICTION' | 'OTHER'>('LOADING');
   const showFreightPicker = type === 'cash' && cashDir === 'out' && (cashTarget === 'warehouse' || cashTarget === 'external') && freightCategory;
-  const onContractor = showFreightPicker && !!freightLine && freightPayer === 'contractor';
   const [goodsMode, setGoodsMode] = useState<GoodsMode>('invoices');
   const [invoiceIds, setInvoiceIds] = useState<string[]>([]);
   const [goodsItems, setGoodsItems] = useState<GoodsItem[]>([]);
@@ -333,7 +326,6 @@ export function EntryForm() {
   const reset = () => {
     setAmount(''); setNote(''); setClientNote(''); setPartyId(''); setPartyId2('');
     setTreasuryId(''); setTreasuryId2(''); setCategoryId(''); setWarehouseId(''); setManifestId(''); setFreightLine(null);
-    setFreightPayer('treasury'); setContractorId('');
     setAddFee(false); setFeeAmount('500'); setForexAgentId(''); setExpensePartyId('');
     setInvoiceIds([]); setGoodsItems([]); setHolderName(''); setHolderId('');
   };
@@ -367,28 +359,6 @@ export function EntryForm() {
         { type: 'partyTransfer', date, amount: Number(amount), partyId, partyId2, note: note || undefined },
         {
           onSuccess: () => { setMsg('تم التحويل بين الأطراف ✓'); reset(); },
-          onError: (e: any) => setError(e.message),
-        },
-      );
-      return;
-    }
-
-    // ناولون على صنف من فاتورة شراء، على حساب مقاول: نقلة له بدون خزنة، والمبلغ اختياري.
-    if (onContractor && freightLine) {
-      if (!contractorId) return setError('اختر المقاول');
-      addContractorTrip.mutate(
-        {
-          id: contractorId,
-          dto: {
-            date,
-            name: `${freightLine.productName} — فاتورة شراء #${freightLine.invoiceNo}`,
-            amount: Number(amount) || 0,
-            loads: [{ invoiceId: freightLine.invoiceId, productId: freightLine.productId, qty: freightLine.qty }],
-            note: note || undefined,
-          },
-        },
-        {
-          onSuccess: () => { setMsg(Number(amount) > 0 ? 'تم تسجيل الناولون على المقاول ✓' : 'تم تسجيل النقلة على المقاول. يمكن كتابة المبلغ لاحقاً من شاشة المقاولين ✓'); reset(); },
           onError: (e: any) => setError(e.message),
         },
       );
@@ -641,34 +611,8 @@ export function EntryForm() {
 
                   {showFreightPicker && (
                     <Field label="تحميل الناولون على صنف (اختياري)" full>
-                      <FreightLinePicker value={freightLine} onChange={(l) => { setFreightLine(l); if (!l) setFreightPayer('treasury'); }} />
+                      <FreightLinePicker value={freightLine} onChange={setFreightLine} />
                     </Field>
-                  )}
-
-                  {showFreightPicker && freightLine && (
-                    <Field label="الناولون على" full>
-                      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <input type="radio" name="freightPayer" checked={freightPayer === 'treasury'} onChange={() => setFreightPayer('treasury')} />
-                          خزنة
-                        </label>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <input type="radio" name="freightPayer" checked={freightPayer === 'contractor'} onChange={() => setFreightPayer('contractor')} />
-                          مقاول
-                        </label>
-                      </div>
-                    </Field>
-                  )}
-
-                  {onContractor && (
-                    <>
-                      <Field label="المقاول" full>
-                        <Combobox options={(contractors ?? []).map((c) => ({ id: c.id, name: c.name }))} value={contractorId} onChange={setContractorId} placeholder="اختر المقاول" />
-                      </Field>
-                      <div className="muted" style={{ fontSize: 12.5, gridColumn: '1 / -1' }}>
-                        يُسجّل الناولون للمقاول (له) بدون خزنة، ويدخل تكلفة الصنف. المبلغ اختياري، ويمكن كتابته لاحقاً من شاشة المقاولين.
-                      </div>
-                    </>
                   )}
 
                   {cashTarget === 'shipping' && (
@@ -765,7 +709,7 @@ export function EntryForm() {
                 </Field>
               )}
 
-              {type !== 'adjust' && type !== 'balanceTransfer' && !onContractor && !(type === 'cash' && cashTarget === 'account')
+              {type !== 'adjust' && type !== 'balanceTransfer' && !(type === 'cash' && cashTarget === 'account')
                 && !(type === 'cash' && cashTarget === 'custody' && cashDir === 'in' && (custodyDest === 'client' || custodyDest === 'category')) && (
                 <Field label={type === 'transfer' ? 'من حساب' : type === 'partyTransfer' ? 'من خزنة' : 'حساب الخزنة'}>
                   <Combobox options={treasury?.data ?? []} value={treasuryId} onChange={setTreasuryId} placeholder={type === 'partyTransfer' ? 'اختياري…' : undefined} />
@@ -787,7 +731,7 @@ export function EntryForm() {
                 </Field>
               )}
 
-              <Field label={onContractor ? 'الناولون (اختياري)' : usdPay ? 'المبلغ (ج.م)' : diffCur ? `المبلغ (${treasuryCur})` : selPartyCur === 'USD' ? 'المبلغ ($)' : 'المبلغ'}>
+              <Field label={usdPay ? 'المبلغ (ج.م)' : diffCur ? `المبلغ (${treasuryCur})` : selPartyCur === 'USD' ? 'المبلغ ($)' : 'المبلغ'}>
                 <MoneyInput value={amount} onChange={setAmount} placeholder="0.00" />
                 {(usdPay || diffCur) && <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>يُحسب بسعر صرف الوكيل في تاريخ الحركة.</div>}
               </Field>
@@ -816,7 +760,7 @@ export function EntryForm() {
             <div className="err-text" style={{ padding: '0 16px' }}>{error}</div>
             {msg && <div style={{ padding: '0 16px', color: 'var(--credit)', fontWeight: 700 }}>{msg}</div>}
             <div className="toolbar" style={{ padding: 16 }}>
-              <button className="btn btn-primary entry-submit" onClick={submit} disabled={postEntry.isPending || addContractorTrip.isPending}>تسجيل الحركة</button>
+              <button className="btn btn-primary entry-submit" onClick={submit} disabled={postEntry.isPending}>تسجيل الحركة</button>
             </div>
           </>
         )}

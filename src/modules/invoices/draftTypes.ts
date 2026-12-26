@@ -10,6 +10,8 @@ export interface InvoiceDraftLine {
   bnd?: boolean;
   freight?: string;
   freightTreasuryId?: string;
+  freightContractorId?: string;
+  freightPaid?: string;
   freightNote?: string;
   tea?: string;
   teaTreasuryId?: string;

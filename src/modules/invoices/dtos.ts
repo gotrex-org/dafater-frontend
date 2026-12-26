@@ -12,6 +12,8 @@ export interface InvoiceItem {
   freight?: number;
   freightTreasury?: { id: string; name: string } | null;
   freightNote?: string | null;
+  freightContractor?: { id: string; name: string } | null;
+  freightPaid?: number;
   tea?: number;
   teaTreasury?: { id: string; name: string } | null;
   teaNote?: string | null;
@@ -67,6 +69,8 @@ export interface CreateInvoiceItemDto {
   price: number;
   freight?: number;
   freightTreasuryId?: string;
+  freightContractorId?: string;
+  freightPaid?: number;
   freightNote?: string;
   tea?: number;
   teaTreasuryId?: string;
