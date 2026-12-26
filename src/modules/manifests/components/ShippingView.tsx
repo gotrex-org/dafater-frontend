@@ -16,7 +16,7 @@ import type { ShipKind, ShippingCell, ShippingGridRow } from '../dtos';
  * صفحة «الشحن»: جدول العربيات، ولكل عربية أعمدة التكاليف. كل خانة تتسجّل في مكانها:
  *   ناولون ← رحلة في كشف السائقين · جمرك ← حساب مكتب التخليص
  *   تحميل/شفتنة/تطريد/مصاريف ← «مصروف شحن» من خزنة (نفس صرف النقدية ← شحن)
- * فالربح هنا = ربح العربية في كشفها وفي التقارير.
+ * الإيراد والربح مش ظاهرين هنا (قرار المالك) — ربح العربية في كشفها وفي التقارير.
  */
 type Col = 'freight' | 'customs' | 'loading' | 'shifting' | 'eviction' | 'other';
 const COLS: { key: Col; label: string; kind?: ShipKind }[] = [
@@ -46,7 +46,7 @@ export function ShippingView() {
   const [to, setTo] = useState(todayISO());
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState<{ row: string; col: Col } | null>(null);
-  const [tab, setTab] = useState<'vehicles' | 'loading'>('vehicles');
+  const [tab, setTab] = useState<'vehicles' | 'loading'>('loading');
   const { data, isLoading } = useShippingGrid(from, to);
   const editable = can('shipping');
 
@@ -60,9 +60,8 @@ export function ShippingView() {
   }, [data, search]);
 
   const totals = useMemo(() => {
-    const t = { revenue: 0, profit: 0, freight: 0, customs: 0, loading: 0, shifting: 0, eviction: 0, other: 0 };
+    const t = { freight: 0, customs: 0, loading: 0, shifting: 0, eviction: 0, other: 0 };
     for (const r of rows) {
-      t.revenue += r.revenue; t.profit += r.profit;
       for (const c of COLS) t[c.key] += r[c.key].total;
     }
     return t;
@@ -72,11 +71,11 @@ export function ShippingView() {
     <div>
       <PageTitle
         title="الشحن"
-        subtitle={tab === 'loading' ? 'رصيد التحميل على الحساب وسداده' : 'تكاليف كل عربية وربحها. اضغط على أي خانة لإضافة مبلغ أو حذفه'}
+        subtitle={tab === 'loading' ? 'رصيد التحميل على الحساب وسداده' : 'تكاليف كل عربية. اضغط على أي خانة لإضافة مبلغ أو حذفه'}
       />
       <div style={{ display: 'flex', marginBottom: 12 }}>
         <SegmentedControl
-          options={[{ value: 'vehicles', label: 'العربيات' }, { value: 'loading', label: 'مصروفات التحميل' }]}
+          options={[{ value: 'loading', label: 'مصروفات التحميل' }, { value: 'vehicles', label: 'العربيات' }]}
           value={tab}
           onChange={(v) => { setTab(v); setOpen(null); }}
         />
@@ -99,9 +98,7 @@ export function ShippingView() {
             <thead>
               <tr>
                 <th>العربية</th>
-                <th title="بنود الشحن على فاتورة العميل">إيراد الشحن</th>
                 {COLS.map((c) => <th key={c.key} title={WHERE[c.key]}>{c.label}</th>)}
-                <th>الربح</th>
               </tr>
             </thead>
             <tbody>
@@ -117,7 +114,6 @@ export function ShippingView() {
                         </div>
                         {noFreight && <div style={{ fontSize: 12, color: '#b45309', fontWeight: 600 }}>بدون ناولون</div>}
                       </td>
-                      <td className="num">{EGP(r.revenue)}</td>
                       {COLS.map((c) => {
                         const cell = r[c.key];
                         const active = open?.row === r.id && open.col === c.key;
@@ -139,11 +135,10 @@ export function ShippingView() {
                           </td>
                         );
                       })}
-                      <td className={`num ${r.profit >= 0 ? 'cre' : 'deb'}`}><b>{EGP(r.profit)}</b></td>
                     </tr>
                     {open?.row === r.id && (
                       <tr>
-                        <td colSpan={COLS.length + 3} style={{ background: 'var(--line-soft, #f6f7f9)' }}>
+                        <td colSpan={COLS.length + 1} style={{ background: 'var(--line-soft, #f6f7f9)' }}>
                           <CellPanel row={r} col={open.col} editable={editable} onClose={() => setOpen(null)} />
                         </td>
                       </tr>
@@ -153,16 +148,14 @@ export function ShippingView() {
               })}
               <tr className="mf-total">
                 <td><b>الإجمالي</b> <span className="muted" style={{ fontSize: 12 }}>({rows.length} عربية)</span></td>
-                <td className="num"><b>{EGP(totals.revenue)}</b></td>
                 {COLS.map((c) => <td key={c.key} className="num"><b>{EGP(totals[c.key])}</b></td>)}
-                <td className={`num ${totals.profit >= 0 ? 'cre' : 'deb'}`}><b>{EGP(totals.profit)}</b></td>
               </tr>
             </tbody>
           </table>
         </div>
       )}
       {tab === 'vehicles' && <div className="muted" style={{ fontSize: 12.5, marginTop: 8 }}>
-        الربح = إيراد الشحن − (ناولون + جمرك + تحميل + شفتنة + تطريد + مصاريف). ناولون فاتورة البيع المربوطة بالعربية يظهر في «مصاريف»، ويتعدّل من الفاتورة.
+        ناولون فاتورة البيع المربوطة بالعربية يظهر في «مصاريف»، ويتعدّل من الفاتورة.
       </div>}
     </div>
   );
