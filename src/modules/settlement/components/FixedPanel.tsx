@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { EGP, QTY, fmtDate } from '@/lib/format';
 import { EmptyState, MoneyInput, SearchInput, SegmentedControl, Spinner } from '@/components/common';
-import { useAddItems, useFixedItems, useItemSearch, usePostItems, useRemoveItem, useSetItemRate, useSettlementAdmin } from '../hooks';
+import { useAddItems, useFixedItems, useItemSearch, usePostItems, useRemoveItem, useSetItemQty, useSetItemRate, useSettlementAdmin } from '../hooks';
 import type { FixedItem, ItemRef, Partner } from '../dtos';
 
 const refKey = (r: ItemRef) => `${r.kind ?? 'invoice'}:${r.invoiceId}:${r.productId}`;
@@ -132,7 +132,17 @@ function ItemsTable({ partner, rows, isAdmin, archive }: {
               </td>
               <td>{fmtDate(v.date)}</td>
               <td className="muted" style={{ fontSize: 12 }}>{v.buyer || '—'}</td>
-              <td className="num">{QTY(v.qty)}</td>
+              <td className="num">
+                {/* المالك يعدّل الكمية قبل الترحيل: جزء من الصنف في المستند أو كله */}
+                {isAdmin && !v.posted
+                  ? <QtyCell partner={partner} item={v} />
+                  : (
+                    <>
+                      {QTY(v.qty)}
+                      {v.partial && <div className="muted" style={{ fontSize: 11 }}>من {QTY(v.docQty)}</div>}
+                    </>
+                  )}
+              </td>
               {isAdmin && <td className="num">{v.value == null ? '—' : EGP(v.value)}</td>}
               {isAdmin && (
                 <td className="num">
@@ -173,6 +183,40 @@ function ItemsTable({ partner, rows, isAdmin, archive }: {
           </tfoot>
         )}
       </table>
+    </div>
+  );
+}
+
+/**
+ * خانة الكمية: جزء من كمية الصنف في المستند أو كلها. تُحفظ بالخروج منها، والخانة
+ * الفارغة = كل الكمية.
+ */
+function QtyCell({ partner, item }: { partner: Partner; item: FixedItem }) {
+  const set = useSetItemQty(partner.id);
+  const [value, setValue] = useState(item.partial ? String(item.qty) : '');
+  const [error, setError] = useState('');
+
+  const save = () => {
+    const s = value.trim();
+    const n = s ? Number(s) : null;
+    if (n !== null && !(n > 0)) return setError('اكتب كمية أكبر من صفر');
+    if (n !== null && n > item.docQty) return setError(`الكمية في المستند ${QTY(item.docQty)}`);
+    const next = n === null || n === item.docQty ? null : n;
+    if (next === (item.partial ? item.qty : null)) { setError(''); return; }
+    setError('');
+    set.mutate({ ref: item, qty: next }, { onError: (e: any) => setError(e.message) });
+  };
+
+  return (
+    <div style={{ minWidth: 110 }}>
+      <MoneyInput
+        value={value}
+        onChange={(v) => { setValue(v); setError(''); }}
+        onBlur={save}
+        placeholder={`الكل (${QTY(item.docQty)})`}
+      />
+      <div className="muted" style={{ fontSize: 11, marginTop: 2 }}>من {QTY(item.docQty)}</div>
+      {error && <div className="err-text" style={{ fontSize: 11, marginTop: 2 }}>{error}</div>}
     </div>
   );
 }
@@ -253,11 +297,19 @@ export function FixedPicker({ partner }: { partner: Partner }) {
   const add = useAddItems(partner.id);
   const remove = useRemoveItem(partner.id);
   const [checked, setChecked] = useState<Record<string, boolean>>({});
+  // كمية معينة من الصنف (مش شرط كله) — الخانة الفارغة = كل الكمية
+  const [qtys, setQtys] = useState<Record<string, string>>({});
 
   const rows = data ?? [];
-  const free: ItemRef[] = rows.flatMap((doc) => doc.items.filter((it) => !it.selected)
-    .map((it) => ({ invoiceId: doc.invoiceId, productId: it.productId, kind: doc.kind })));
-  const toPick = free.filter((r) => checked[refKey(r)]);
+  const free: (ItemRef & { docQty: number })[] = rows.flatMap((doc) => doc.items.filter((it) => !it.selected)
+    .map((it) => ({ invoiceId: doc.invoiceId, productId: it.productId, kind: doc.kind, docQty: it.qty })));
+  const qtyOf = (k: string) => (qtys[k]?.trim() ? Number(qtys[k]) : undefined);
+  const toPick: ItemRef[] = free.filter((r) => checked[refKey(r)])
+    .map(({ docQty, ...r }) => ({ ...r, qty: qtyOf(refKey(r)) }));
+  const badQty = free.some((r) => {
+    const q = qtyOf(refKey(r));
+    return checked[refKey(r)] && q !== undefined && (!(q > 0) || q > r.docQty);
+  });
   const allChecked = free.length > 0 && toPick.length === free.length;
   const busy = add.isPending || remove.isPending;
   const totalQty = rows.reduce((s, doc) => s + doc.items.reduce((a, it) => a + it.qty, 0), 0);
@@ -276,13 +328,18 @@ export function FixedPicker({ partner }: { partner: Partner }) {
         </label>
         <button
           className="btn btn-primary btn-sm"
-          disabled={busy || !toPick.length}
-          onClick={() => add.mutate(toPick, { onSuccess: () => setChecked({}) })}
+          disabled={busy || !toPick.length || badQty}
+          onClick={() => add.mutate(toPick, { onSuccess: () => { setChecked({}); setQtys({}); } })}
         >
           {isAdmin ? 'إضافة المحدد' : 'إرسال للموافقة'}{toPick.length ? ` (${toPick.length})` : ''}
         </button>
       </div>
       {add.error && <div className="err-text" style={{ marginBottom: 8 }}>{(add.error as any).message}</div>}
+      {badQty && (
+        <div className="err-text" style={{ marginBottom: 8 }}>
+          الكمية يجب أن تكون أكبر من صفر ولا تزيد عن كمية الصنف في المستند.
+        </div>
+      )}
 
       {!q ? (
         <EmptyState text="اكتب اسم الصنف لعرض فواتير الشراء والبيع الخارجي التي فيها هذا الصنف" />
@@ -327,7 +384,23 @@ export function FixedPicker({ partner }: { partner: Partner }) {
                     <td>{fmtDate(doc.date)}</td>
                     <td>{doc.supplierName || '—'}</td>
                     <td className="muted" style={{ fontSize: 12 }}>{doc.buyer || '—'}</td>
-                    <td className="num">{QTY(it.qty)}</td>
+                    <td className="num">
+                      {it.selected ? (
+                        <>
+                          {QTY(it.chosenQty ?? it.qty)}
+                          {it.chosenQty != null && <div className="muted" style={{ fontSize: 11 }}>من {QTY(it.qty)}</div>}
+                        </>
+                      ) : checked[k] ? (
+                        <div style={{ minWidth: 110 }}>
+                          <MoneyInput
+                            value={qtys[k] ?? ''}
+                            onChange={(v) => setQtys((p) => ({ ...p, [k]: v }))}
+                            placeholder={`الكل (${QTY(it.qty)})`}
+                          />
+                          <div className="muted" style={{ fontSize: 11, marginTop: 2 }}>من {QTY(it.qty)}</div>
+                        </div>
+                      ) : QTY(it.qty)}
+                    </td>
                     {isAdmin && (
                       <td>
                         {it.selected && (
@@ -354,8 +427,8 @@ export function FixedPicker({ partner }: { partner: Partner }) {
 
       <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
         {isAdmin
-          ? 'بعد الإضافة يُكتب المبلغ للوحدة أو النسبة لكل صنف من «الأصناف»، ثم ينتقل إلى الأرشيف.'
-          : 'الأصناف المرسلة تنتظر موافقة المالك.'}
+          ? 'عند تحديد صنف يمكن كتابة كمية معينة منه، والخانة الفارغة تعني كل الكمية. بعد الإضافة يُكتب المبلغ للوحدة أو النسبة لكل صنف من «الأصناف»، ثم ينتقل إلى الأرشيف.'
+          : 'عند تحديد صنف يمكن كتابة كمية معينة منه، والخانة الفارغة تعني كل الكمية. الأصناف المرسلة تنتظر موافقة المالك.'}
       </div>
     </>
   );

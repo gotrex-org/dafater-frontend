@@ -257,6 +257,14 @@ export function useSetItemRate(partnerId: string) {
   });
 }
 
+export function useSetItemQty(partnerId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ref, qty }: { ref: ItemRef; qty: number | null }) => settlementApi.setItemQty(partnerId, ref, qty),
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
 // ------------------------------ تقرير التصفيات ------------------------------
 
 export function useSettlementReport() {

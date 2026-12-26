@@ -252,6 +252,8 @@ export interface ItemRef {
   invoiceId: string;
   productId: string;
   kind?: 'invoice' | 'deal';
+  /** كمية معينة من الصنف عند الإضافة — بدونها كل الكمية */
+  qty?: number;
 }
 
 /**
@@ -278,9 +280,13 @@ export interface FixedItem extends ItemRef {
   currency: 'EGP' | 'USD';
   productName: string;
   unit: string | null;
-  /** مجموع كميات الصنف في الفاتورة */
+  /** الكمية المحسوبة: المختارة، أو كل كمية الصنف في الفاتورة */
   qty: number;
-  /** قيمة الصنف في الفاتورة بالجنيه — أساس النسبة. `null` = فاتورة دولار غير مسعّرة */
+  /** كمية الصنف في المستند كله */
+  docQty: number;
+  /** اتختار جزء من الكمية مش كلها */
+  partial: boolean;
+  /** قيمة الكمية بالجنيه — أساس النسبة. `null` = فاتورة دولار غير مسعّرة */
   value: number | null;
   /** المبلغ للوحدة. `null` = مكتوبش بعد، فالمستحق مش محسوب. */
   rate: number | null;
@@ -318,6 +324,8 @@ export interface ItemSearchInvoice {
     /** مختار لهذا الاسم */
     selected: boolean;
     approved: boolean;
+    /** الكمية المختارة لو جزء من الصنف، و`null` = كله */
+    chosenQty: number | null;
   }[];
 }
 

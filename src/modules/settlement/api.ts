@@ -57,6 +57,12 @@ export const settlementApi = {
   deletePosting: (p: string, id: string) => api.del<void>(`${BASE}/${p}/postings/${id}`),
   setItemRate: (p: string, ref: ItemRef, body: { rate: number } | { percent: number }) =>
     api.put<FixedItem>(itemPath(p, ref), body),
+  /** الكمية المختارة من الصنف — `null` = كل الكمية */
+  setItemQty: (p: string, ref: ItemRef, qty: number | null) =>
+    api.put<FixedItem>(
+      `${BASE}/${p}/items/${ref.invoiceId}/${ref.productId}/qty${ref.kind === 'deal' ? '?kind=deal' : ''}`,
+      { qty },
+    ),
 
   // اختيار فواتير البيع للتصفية برأس المال
   candidates: (p: string) => api.get<Vehicle[]>(`${BASE}/${p}/candidates`),
