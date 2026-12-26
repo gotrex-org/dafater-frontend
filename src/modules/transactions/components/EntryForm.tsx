@@ -521,7 +521,7 @@ export function EntryForm() {
                       <option value="warehouse">مصاريف مخزن</option>
                       <option value="external">مصاريف خارجية</option>
                       <option value="shipping">شحن (مصاريف عربية)</option>
-                      <option value="shipping">شحن (مصاريف عربية)</option>
+                      <option value="loading">مصروفات التحميل (سداد الرصيد)</option>
                       <option value="goods">بضاعة</option>
                       <option value="custody">عهدة</option>
                       <option value="account">تسوية حساب</option>
@@ -613,6 +613,12 @@ export function EntryForm() {
                     <Field label="تحميل الناولون على صنف (اختياري)" full>
                       <FreightLinePicker value={freightLine} onChange={setFreightLine} />
                     </Field>
+                  )}
+
+                  {cashTarget === 'loading' && (
+                    <div className="muted" style={{ fontSize: 12.5, gridColumn: '1 / -1' }}>
+                      الصرف يقلّل رصيد «مصروفات التحميل» (صفحة الشحن ← مصروفات التحميل)، والتوريد يزيده. التحميل نفسه محسوب على العربية، فالسداد لا يُحسب مصروفاً مرة ثانية.
+                    </div>
                   )}
 
                   {cashTarget === 'shipping' && (

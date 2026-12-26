@@ -157,4 +157,20 @@ export interface ShippingGridRow {
   loading: ShippingCell; shifting: ShippingCell; eviction: ShippingCell; other: ShippingCell;
   costs: number; profit: number;
 }
-export interface ShippingExpenseDto { shipKind: ShipKind; amount: number; date: string; treasuryId: string; note?: string }
+export interface ShippingExpenseDto { shipKind: ShipKind; amount: number; date: string; treasuryId?: string; onAccount?: boolean; note?: string }
+
+/** حساب «مصروفات التحميل»: التحميل له والسداد عليه، والرصيد = المتبقي للسداد. */
+export interface LoadingRow {
+  id: string; date: string; type: string; note: string | null;
+  kind: 'LOADING' | 'PAYMENT' | 'OTHER';
+  credit: number; debit: number; balance: number;
+  treasury: string | null;
+  manifest: { uid: string; no: string; vehicleNo: string | null; trailerNo: string | null; vehicleLabel: string | null; clientName: string } | null;
+}
+export interface LoadingStatement {
+  account: { id: string; name: string };
+  opening: number; loaded: number; paid: number; closing: number; balance: number;
+  rows: LoadingRow[];
+}
+export interface LoadingDto { amount: number; date: string; note?: string }
+export interface LoadingPaymentDto { amount: number; date: string; treasuryId: string; note?: string }

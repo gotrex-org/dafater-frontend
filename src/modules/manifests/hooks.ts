@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ListParams } from '@/lib/list-params';
 import { manifestsApi } from './api';
-import type { CreateManifestDto, ShippingExpenseDto, UpdateManifestDto } from './dtos';
+import type { CreateManifestDto, LoadingDto, LoadingPaymentDto, ShippingExpenseDto, UpdateManifestDto } from './dtos';
 
 export const manifestKeys = {
   all: ['manifests'] as const,
@@ -99,6 +99,36 @@ export function useRemoveShippingExpense() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (txId: string) => manifestsApi.removeShippingExpense(txId),
+    onSuccess: () => { invalidateLinked(qc); qc.invalidateQueries({ queryKey: ['treasury'] }); },
+  });
+}
+
+/** تاب «مصروفات التحميل» في صفحة الشحن. */
+export function useLoadingStatement(from?: string, to?: string) {
+  return useQuery({ queryKey: ['manifests', 'loading', from ?? '', to ?? ''], queryFn: () => manifestsApi.loading(from, to) });
+}
+
+/** «إضافة تحميل» بعد حفظ الكشف: يترحّل على حساب «مصروفات التحميل». */
+export function useAddLoading() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, dto }: { id: string; dto: LoadingDto }) => manifestsApi.addLoading(id, dto),
+    onSuccess: () => invalidateLinked(qc),
+  });
+}
+
+export function usePayLoading() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (dto: LoadingPaymentDto) => manifestsApi.payLoading(dto),
+    onSuccess: () => { invalidateLinked(qc); qc.invalidateQueries({ queryKey: ['treasury'] }); },
+  });
+}
+
+export function useRemoveLoadingPayment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (txId: string) => manifestsApi.removeLoadingPayment(txId),
     onSuccess: () => { invalidateLinked(qc); qc.invalidateQueries({ queryKey: ['treasury'] }); },
   });
 }

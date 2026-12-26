@@ -39,10 +39,11 @@ export const SECTIONS: SectionDef[] = [
   { view: 'invoices',     href: '/invoices',     label: 'الفواتير',          Component: InvoicesView,   nav: true },
   { view: 'deals',        href: '/deals',        label: 'البيع الخارجي',     Component: DealsView },
   { view: 'manifests',    href: '/manifests',    label: 'كشوفات العربيات',   Component: ManifestsView,  nav: true },
-  { view: 'shipping',     href: '/shipping',     label: 'الشحن',             Component: ShippingView,   nav: true },
   { view: 'driver-trips', href: '/driver-trips', label: 'كشف السائقين',      Component: DriverTripsView, nav: true },
   { view: 'clearance',    href: '/clearance',    label: 'مكاتب التخليص',  Component: ClearanceView,  nav: true },
   { view: 'contractors',  href: '/contractors',  label: 'النوالين الداخلية', Component: ContractorsView, nav: true },
+  // الشحن جنب النوالين الداخلية (قرار المالك 2026-12-26)
+  { view: 'shipping',     href: '/shipping',     label: 'الشحن',             Component: ShippingView,   nav: true },
   // قسم الطلبيات متلغي من البار (قرار المالك 2026-12-23) — البيانات والصفحة محفوظين.
   { view: 'requests',     href: '/requests',     label: 'الطلبيات',          Component: RequestsView },
   { view: 'ledger',       href: '/ledger',       label: 'كشف الحساب',        Component: LedgerView,     nav: true },

@@ -4,7 +4,8 @@ import { Fragment, useMemo, useState } from 'react';
 import { EGP, fmtDate, todayISO } from '@/lib/format';
 import { useAuth } from '@/lib/auth';
 import { normalizeAr } from '@/lib/arabicSearch';
-import { Field, MoneyInput, PageTitle, Spinner } from '@/components/common';
+import { Field, MoneyInput, PageTitle, SegmentedControl, Spinner } from '@/components/common';
+import { LoadingPanel } from './LoadingPanel';
 import { useAllTreasury } from '../../treasury/hooks';
 import { useAddClearanceExpense, useClearanceAgents, useDeleteClearanceMovement } from '../../clearance/hooks';
 import { useCreateDriverTrip, useUpdateDriverTrip } from '../../driver-trips/hooks';
@@ -29,7 +30,7 @@ const COLS: { key: Col; label: string; kind?: ShipKind }[] = [
 const WHERE: Record<Col, string> = {
   freight: 'يُسجَّل رحلةً في كشف السائقين',
   customs: 'يترحّل على حساب مكتب التخليص',
-  loading: 'يخرج من الخزنة كمصروف شحن',
+  loading: 'يخرج من الخزنة، أو يترحّل على حساب مصروفات التحميل',
   shifting: 'يخرج من الخزنة كمصروف شحن',
   eviction: 'يخرج من الخزنة كمصروف شحن',
   other: 'يخرج من الخزنة كمصروف شحن',
@@ -45,6 +46,7 @@ export function ShippingView() {
   const [to, setTo] = useState(todayISO());
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState<{ row: string; col: Col } | null>(null);
+  const [tab, setTab] = useState<'vehicles' | 'loading'>('vehicles');
   const { data, isLoading } = useShippingGrid(from, to);
   const editable = can('shipping');
 
@@ -70,17 +72,26 @@ export function ShippingView() {
     <div>
       <PageTitle
         title="الشحن"
-        subtitle="تكاليف كل عربية وربحها. اضغط على أي خانة لإضافة مبلغ أو حذفه"
+        subtitle={tab === 'loading' ? 'رصيد التحميل على الحساب وسداده' : 'تكاليف كل عربية وربحها. اضغط على أي خانة لإضافة مبلغ أو حذفه'}
       />
+      <div style={{ display: 'flex', marginBottom: 12 }}>
+        <SegmentedControl
+          options={[{ value: 'vehicles', label: 'العربيات' }, { value: 'loading', label: 'مصروفات التحميل' }]}
+          value={tab}
+          onChange={(v) => { setTab(v); setOpen(null); }}
+        />
+      </div>
       <div className="card" style={{ padding: 12, marginBottom: 12, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
         <Field label="من"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
         <Field label="إلى"><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
-        <div style={{ flex: '1 1 220px' }}>
+        {tab === 'vehicles' && (
+          <div style={{ flex: '1 1 220px' }}>
           <Field label="بحث"><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="رقم العربية أو السائق أو العميل أو الكشف" /></Field>
         </div>
+        )}
       </div>
 
-      {isLoading ? <Spinner /> : !rows.length ? (
+      {tab === 'loading' ? <LoadingPanel from={from} to={to} editable={editable} /> : isLoading ? <Spinner /> : !rows.length ? (
         <div className="empty">لا توجد عربيات في هذه الفترة</div>
       ) : (
         <div className="tbl-wrap">
@@ -150,9 +161,9 @@ export function ShippingView() {
           </table>
         </div>
       )}
-      <div className="muted" style={{ fontSize: 12.5, marginTop: 8 }}>
+      {tab === 'vehicles' && <div className="muted" style={{ fontSize: 12.5, marginTop: 8 }}>
         الربح = إيراد الشحن − (ناولون + جمرك + تحميل + شفتنة + تطريد + مصاريف). ناولون فاتورة البيع المربوطة بالعربية يظهر في «مصاريف»، ويتعدّل من الفاتورة.
-      </div>
+      </div>}
     </div>
   );
 }
@@ -309,6 +320,8 @@ function CustomsEditor({ row, cell, editable }: { row: ShippingGridRow; cell: Sh
   );
 }
 
+const ON_ACCOUNT = '__loading_account__';
+
 /** تحميل/شفتنة/تطريد/مصاريف — مصروف شحن يخرج من خزنة بالجنيه. */
 function ExpenseEditor({ row, cell, kind, editable }: { row: ShippingGridRow; cell: ShippingCell; kind: ShipKind; editable: boolean }) {
   const { data: treasury } = useAllTreasury();
@@ -320,13 +333,15 @@ function ExpenseEditor({ row, cell, kind, editable }: { row: ShippingGridRow; ce
   const [note, setNote] = useState('');
   const [err, setErr] = useState('');
   const egp = (treasury?.data ?? []).filter((t) => t.currency === 'EGP');
+  // التحميل ممكن يترحّل على حساب «مصروفات التحميل» بدل الخزنة، ويتسدّد بعدين.
+  const onAccount = kind === 'LOADING' && treasuryId === ON_ACCOUNT;
 
   const save = () => {
     setErr('');
     if (!(Number(amount) > 0)) return setErr('اكتب المبلغ');
     if (!treasuryId) return setErr('اختر الخزنة التي يخرج منها المبلغ');
     add.mutate(
-      { id: row.id, dto: { shipKind: kind, amount: Number(amount), date, treasuryId, note: note.trim() || undefined } },
+      { id: row.id, dto: { shipKind: kind, amount: Number(amount), date, ...(onAccount ? { onAccount: true } : { treasuryId }), note: note.trim() || undefined } },
       { onSuccess: () => { setAmount(''); setNote(''); }, onError: (e: any) => setErr(e?.message || 'تعذر الحفظ') },
     );
   };
@@ -345,6 +360,7 @@ function ExpenseEditor({ row, cell, kind, editable }: { row: ShippingGridRow; ce
           <Field label="الخزنة">
             <select value={treasuryId} onChange={(e) => setTreasuryId(e.target.value)} style={selectStyle}>
               <option value="">اختر الخزنة</option>
+              {kind === 'LOADING' && <option value={ON_ACCOUNT}>على حساب مصروفات التحميل (يُسدَّد لاحقاً)</option>}
               {egp.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
           </Field>

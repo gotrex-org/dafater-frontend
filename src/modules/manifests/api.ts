@@ -1,7 +1,7 @@
 import { api } from '@/lib/api';
 import { toQuery, ListParams } from '@/lib/list-params';
 import type { Paginated } from '@/lib/types';
-import type { Manifest, CreateManifestDto, UpdateManifestDto, VehicleShipping, ShippingGridRow, ShippingExpenseDto } from './dtos';
+import type { Manifest, CreateManifestDto, UpdateManifestDto, VehicleShipping, ShippingGridRow, ShippingExpenseDto, LoadingStatement, LoadingDto, LoadingPaymentDto } from './dtos';
 
 export const manifestsApi = {
   list: (params: ListParams = {}) => api.get<Paginated<Manifest>>(`/manifests${toQuery(params)}`),
@@ -26,6 +26,17 @@ export const manifestsApi = {
   },
   addShippingExpense: (id: string, dto: ShippingExpenseDto) => api.post<{ id: string }>(`/manifests/${id}/shipping-expense`, dto),
   removeShippingExpense: (txId: string) => api.del<{ ok: boolean }>(`/manifests/shipping-expense/${txId}`),
+  /** تاب «مصروفات التحميل» */
+  loading: (from?: string, to?: string) => {
+    const p = new URLSearchParams();
+    if (from) p.set('from', from);
+    if (to) p.set('to', to);
+    const s = p.toString();
+    return api.get<LoadingStatement>(`/manifests/loading${s ? `?${s}` : ''}`);
+  },
+  addLoading: (id: string, dto: LoadingDto) => api.post<{ id: string }>(`/manifests/${id}/loading`, dto),
+  payLoading: (dto: LoadingPaymentDto) => api.post<{ id: string }>('/manifests/loading/pay', dto),
+  removeLoadingPayment: (txId: string) => api.del<{ ok: boolean }>(`/manifests/loading/pay/${txId}`),
   /** ربط/فك بند شحن من فاتورة العربية بالعربية */
   assignCharge: (id: string, chargeId: string, assign: boolean) =>
     api.patch<{ ok: boolean }>(`/manifests/${id}/charges/${chargeId}`, { assign }),

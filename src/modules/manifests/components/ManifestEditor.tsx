@@ -12,7 +12,7 @@ import { useAllProducts } from '../../products/hooks';
 import { useAllParties } from '../../parties/hooks';
 import { useInvoices } from '../../invoices/hooks';
 import { useDeals } from '../../deals/hooks';
-import { useCreateManifest, useUpdateManifest } from '../hooks';
+import { useAddLoading, useCreateManifest, useUpdateManifest } from '../hooks';
 import { manifestsApi } from '../api';
 import { DriverTripEditor } from '../../driver-trips/components/DriverTripEditor';
 import { DriverCombo } from '../../drivers/components/DriverCombo';
@@ -107,6 +107,8 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest }: Props)
   const [error, setError] = useState('');
   const [saved, setSaved] = useState<Manifest | null>(null);
   const [makeDriverTrip, setMakeDriverTrip] = useState(false);
+  // بعد حفظ كشف جديد: رسالة «إضافة تحميل؟» قبل سؤال كشف السائقين.
+  const [loadingAsked, setLoadingAsked] = useState(false);
   // مصدر العربية: من عندنا (وساعتها السلسلة بتكمل — كشف سائق وتخليص وجمارك)
   // ولا مكتب شحن تابع للعميل (اسم المكتب بس).
   const [vehicleSource, setVehicleSource] = useState<VehicleSource>(manifest?.vehicleSource ?? 'OURS');
@@ -190,6 +192,10 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest }: Props)
   const vehNumRef = useRef<HTMLInputElement>(null!);
   const trlNumRef = useRef<HTMLInputElement>(null!);
   const isPending = isEdit ? updateManifest.isPending : createManifest.isPending || addCustoms.isPending;
+
+  if (saved && !loadingAsked) {
+    return <LoadingPrompt manifest={saved} onDone={() => setLoadingAsked(true)} />;
+  }
 
   // كشف السائق للعربيات بتاعتنا بس — عربية مكتب العميل مالهاش رحلة عندنا.
   if (saved && makeDriverTrip && saved.vehicleSource === 'OURS') {
@@ -428,6 +434,57 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest }: Props)
           </button>
           <button className="btn btn-ghost" onClick={handleClose}>إلغاء</button>
         </div>
+      </div>
+    </>
+  );
+}
+
+/**
+ * رسالة «إضافة تحميل؟» بعد حفظ الكشف. نعم = مبلغ التحميل يترحّل رصيداً على حساب «مصروفات التحميل»
+ * (تاب في صفحة الشحن)، ويدخل تكاليف العربية في عمود «تحميل».
+ */
+function LoadingPrompt({ manifest, onDone }: { manifest: Manifest; onDone: () => void }) {
+  const add = useAddLoading();
+  const [yes, setYes] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
+  const [err, setErr] = useState('');
+
+  const save = () => {
+    setErr('');
+    if (!(Number(amount) > 0)) return setErr('اكتب مبلغ التحميل');
+    add.mutate(
+      { id: manifest.id, dto: { amount: Number(amount), date: manifest.date.slice(0, 10), note: note.trim() || undefined } },
+      { onSuccess: onDone, onError: (e: any) => setErr(e?.message || 'تعذر حفظ التحميل') },
+    );
+  };
+
+  return (
+    <>
+      <PageTitle title={`تم حفظ الكشف رقم ${manifest.no} ✅`} />
+      <div className="card" style={{ padding: 22 }}>
+        <p style={{ fontSize: 16, fontWeight: 700, marginTop: 0 }}>إضافة تحميل؟</p>
+        <p className="muted" style={{ marginTop: -6 }}>المبلغ يترحّل رصيداً على حساب «مصروفات التحميل» في صفحة الشحن، ويدخل تكاليف العربية.</p>
+        {!yes ? (
+          <div className="toolbar" style={{ marginBottom: 0 }}>
+            <button className="btn btn-primary" onClick={() => setYes(true)}>نعم</button>
+            <button className="btn btn-ghost" onClick={onDone}>لا</button>
+          </div>
+        ) : (
+          <>
+            <div className="form-grid">
+              <Field label="مبلغ التحميل">
+                <MoneyInput value={amount} onChange={setAmount} placeholder="0.00" autoFocus />
+              </Field>
+              <Field label="البيان (اختياري)"><input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+            </div>
+            {err && <div className="deb" style={{ fontSize: 13, fontWeight: 600, marginTop: 6 }}>{err}</div>}
+            <div className="toolbar" style={{ marginBottom: 0, marginTop: 10 }}>
+              <button className="btn btn-primary" onClick={save} disabled={add.isPending}>{add.isPending ? '…' : 'حفظ التحميل'}</button>
+              <button className="btn btn-ghost" onClick={onDone} disabled={add.isPending}>إلغاء</button>
+            </div>
+          </>
+        )}
       </div>
     </>
   );
