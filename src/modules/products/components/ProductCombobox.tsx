@@ -56,7 +56,12 @@ export function ProductCombobox({
   // في وضع الـid: لو الأصناف اتحمّلت بعد الفتح (تعديل فاتورة)، الاسم المعروض كان بيفضل فاضي
   // لأنه بيتحسب مرة واحدة. نزامنه لما القيمة/الأصناف تجهز (والمستخدم مش بيكتب — القيمة موجودة).
   useEffect(() => {
-    if (freeText) return;
+    // وضع النص الحر (كشف العربية): القيمة ممكن تتغيّر من بره — أصناف الفاتورة المرتبطة بتنزل
+    // تلقائياً، أو سطر اتحذف فالسطور اتزحزحت — فالمكتوب لازم يتبعها، وإلا الصنف يبان فاضي.
+    if (freeText) {
+      if (value !== query) setQuery(value);
+      return;
+    }
     const name = products.find((p) => p.id === value)?.name;
     if (name && name !== query) setQuery(name);
     // eslint-disable-next-line react-hooks/exhaustive-deps
