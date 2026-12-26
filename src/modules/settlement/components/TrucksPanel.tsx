@@ -26,9 +26,9 @@ export function TrucksTable(
   if (!trucks.length) {
     return (
       <div className="card" style={{ padding: 16 }}>
-        <b>لا توجد عربيات في تصفية {partner.name} حتى الآن.</b>
+        <b>لا توجد فواتير في تصفية {partner.name} حتى الآن.</b>
         <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
-          يحدد المالك فاتورة الشراء من «اختيار العربيات»، ثم يُحسب نصيبه من كل بيع يخرج منها.
+          يحدد المالك فاتورة الشراء من «اختيار الفواتير»، ثم يُحسب نصيبه من كل بيع يخرج منها لعميل أو أكثر.
         </div>
       </div>
     );
@@ -40,7 +40,7 @@ export function TrucksTable(
         <table>
           <thead>
             <tr>
-              <th>العربية</th>
+              <th>الفاتورة</th>
               <th>تاريخ الشراء</th>
               <th className="num">ثمن البضاعة</th>
               <th className="num">النسبة</th>
@@ -81,7 +81,7 @@ export function TrucksTable(
         </table>
       </div>
       <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
-        كل بيع يُصرف من أقدم بضاعة في المخزن أولاً. ربح ما خرج من العربية = البيع − سعر الشراء فيها
+        كل بيع يُصرف من أقدم بضاعة في المخزن أولاً. ربح ما خرج من الفاتورة = البيع − سعر الشراء فيها
         {partner.cartonExpense ? ` − مصروف التشغيل ${EGP(partner.cartonExpense)} للكرتونة` : ''}،
         والكمية المتبقية لا تُحسب حتى تُباع.
       </div>
@@ -197,7 +197,7 @@ export function TruckDetailModal(
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-head">
-          <b>{t ? truckTitle(t) : 'العربية'}</b>
+          <b>{t ? truckTitle(t) : 'الفاتورة'}</b>
           <button className="btn btn-ghost btn-sm" aria-label="إغلاق" onClick={onClose}>×</button>
         </div>
         <div className="modal-body">
@@ -226,7 +226,7 @@ export function TruckDetailModal(
                   {t.priceDiffs.map((d, i) => (
                     <div key={i} style={{ fontSize: 12, marginTop: 4 }}>
                       {d.productName}: السابق {EGP(d.prevPrice)}{d.prevInvoiceNo ? ` (فاتورة #${d.prevInvoiceNo})` : ''} ←
-                      هذه العربية {EGP(d.unitPrice)} — الفرق{' '}
+                      هذه الفاتورة {EGP(d.unitPrice)} — الفرق{' '}
                       <b style={{ color: d.unitPrice > d.prevPrice ? 'var(--debit)' : 'var(--credit)' }}>
                         {d.unitPrice > d.prevPrice ? '+' : '−'}{EGP(Math.abs(d.unitPrice - d.prevPrice))}
                       </b>{' '}
@@ -273,9 +273,9 @@ export function TruckDetailModal(
                 </table>
               </div>
 
-              <h4 style={{ margin: '14px 0 6px' }}>المباع من العربية</h4>
+              <h4 style={{ margin: '14px 0 6px' }}>المباع من الفاتورة</h4>
               {!t.sales.length ? (
-                <div className="muted" style={{ fontSize: 13 }}>لم يُبع شيء من هذه العربية حتى الآن.</div>
+                <div className="muted" style={{ fontSize: 13 }}>لم يُبع شيء من هذه الفاتورة حتى الآن.</div>
               ) : (
                 <div className="tbl-wrap">
                   <table>

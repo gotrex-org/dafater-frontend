@@ -75,15 +75,23 @@ export function SettlementView() {
   // أقسام تاب التصفية تتبع الطريقة والصلاحية: قوائم الأسعار والإيداعات لا
   // معنى لها بدون مورد، والتصفية الثابتة لا تقرأ من قوائم الأسعار أصلاً
   // تصفية الشحن (لو مفعّلة) بتضيف قسمين بعد أقسام الطريقة: «عربيات الشحن» و«اختيار عربيات الشحن»
-  const subs: { value: Sub; label: string }[] = [
-    { value: 'invoices', label: isFixed ? 'الأصناف' : 'الفواتير' },
+  // برأس المال (قرار المالك 2026-12-26): «الفواتير» = فواتير الشراء، وبضاعة كل فاتورة
+  // تطلع على كذا فاتورة بيع. الطريقة القديمة (فواتير بيع كاملة بقوائم الأسعار) تظهر
+  // فقط لو للاسم فواتير مختارة بها، حتى لا تختفي حسابات داخلة في كشفه.
+  const legacySales = !isFixed && (data?.vehicles?.length ?? 0) > 0;
+  const methodSubs: { value: Sub; label: string }[] = isFixed ? [
+    { value: 'invoices', label: 'الأصناف' },
     // التصفية الثابتة: صاحب الاسم يختار الأصناف بنفسه وتنتظر موافقة المالك
-    ...(isFixed ? [{ value: 'pick' as Sub, label: 'اختيار الأصناف' }]
-      : isAdmin ? [{ value: 'pick' as Sub, label: 'اختيار الفواتير' }] : []),
-    // برأس المال: عربية (فاتورة شراء) بتطلع على كذا فاتورة بيع
-    ...(!isFixed ? [{ value: 'trucks' as Sub, label: 'العربيات' }] : []),
-    ...(!isFixed && isAdmin ? [{ value: 'pickTrucks' as Sub, label: 'اختيار العربيات' }] : []),
-    ...(hasSupplier && !isFixed ? [{ value: 'prices' as Sub, label: 'قوائم أسعار المورد' }] : []),
+    { value: 'pick', label: 'اختيار الأصناف' },
+  ] : [
+    { value: 'trucks', label: 'الفواتير' },
+    ...(isAdmin ? [{ value: 'pickTrucks' as Sub, label: 'اختيار الفواتير' }] : []),
+    ...(legacySales ? [{ value: 'invoices' as Sub, label: 'فواتير بيع (الطريقة السابقة)' }] : []),
+    ...(legacySales && isAdmin ? [{ value: 'pick' as Sub, label: 'اختيار فواتير البيع' }] : []),
+    ...(legacySales && hasSupplier ? [{ value: 'prices' as Sub, label: 'قوائم أسعار المورد' }] : []),
+  ];
+  const subs: { value: Sub; label: string }[] = [
+    ...methodSubs,
     ...(hasSupplier && isAdmin ? [{ value: 'supplier' as Sub, label: 'الإيداعات والرصيد' }] : []),
     ...(isShipping ? [{ value: 'shipping' as Sub, label: 'عربيات الشحن' }] : []),
     ...(isShipping ? [{ value: 'pickShipping' as Sub, label: 'اختيار عربيات الشحن' }] : []),
@@ -205,10 +213,10 @@ export function SettlementView() {
                     variant={(data.totals?.share ?? 0) < 0 ? 'debit' : 'accent'}
                   />
                   <StatCard
-                    label={(data.totals?.trucks ?? 0) > 0 ? 'الفواتير والعربيات' : 'عدد الفواتير'}
-                    value={(data.totals?.trucks ?? 0) > 0
-                      ? `${QTY(data.totals?.vehicles ?? 0)} فاتورة · ${QTY(data.totals?.trucks ?? 0)} عربية`
-                      : QTY(data.totals?.vehicles ?? 0)}
+                    label="عدد الفواتير"
+                    value={(data.totals?.vehicles ?? 0) > 0
+                      ? `${QTY(data.totals?.trucks ?? 0)} شراء · ${QTY(data.totals?.vehicles ?? 0)} بيع (سابقة)`
+                      : QTY(data.totals?.trucks ?? 0)}
                     variant="blue"
                   />
                 </StatsGrid>
@@ -249,8 +257,8 @@ export function SettlementView() {
               {!isFixed && (data.totals?.trucksNotComputed ?? 0) > 0 && (
                 <div className="card" style={{ padding: 10, marginTop: 10, borderColor: 'var(--debit)' }}>
                   <span style={{ fontSize: 12, color: 'var(--debit)', fontWeight: 700 }}>
-                    تنبيه: {data.totals?.trucksNotComputed} عربية غير محسوبة وغير داخلة في الإجمالي. افتحها من
-                    «العربيات» لمعرفة السبب.
+                    تنبيه: {data.totals?.trucksNotComputed} فاتورة شراء غير محسوبة وغير داخلة في الإجمالي. افتحها من
+                    «الفواتير» لمعرفة السبب.
                   </span>
                 </div>
               )}
@@ -258,7 +266,7 @@ export function SettlementView() {
               {!isFixed && (data.totals?.needsPricing ?? 0) > 0 && (
                 <div className="card" style={{ padding: 10, marginTop: 10, borderColor: 'var(--debit)' }}>
                   <span style={{ fontSize: 12, color: 'var(--debit)', fontWeight: 700 }}>
-                    تنبيه: {data.totals?.needsPricing} فاتورة فيها صنف بدون سعر. الفاتورة كلها
+                    تنبيه: {data.totals?.needsPricing} فاتورة بيع (الطريقة السابقة) فيها صنف بدون سعر. الفاتورة كلها
                     غير محسوبة وغير داخلة في الإجمالي حتى تُسعَّر أصنافها من قوائم أسعار المورد.
                   </span>
                 </div>
@@ -267,7 +275,7 @@ export function SettlementView() {
               {!isFixed && (data.totals?.needsRate ?? 0) > 0 && (
                 <div className="card" style={{ padding: 10, marginTop: 10, borderColor: 'var(--debit)' }}>
                   <span style={{ fontSize: 12, color: 'var(--debit)' }}>
-                    تنبيه: {data.totals?.needsRate} فاتورة بالدولار بدون سعر صرف. الربح والنصيب
+                    تنبيه: {data.totals?.needsRate} فاتورة بيع بالدولار بدون سعر صرف. الربح والنصيب
                     غير محسوبين، وغير داخلين في الإجمالي.
                   </span>
                 </div>
@@ -362,7 +370,7 @@ function VehiclesTable(
       <div className="card" style={{ padding: 16 }}>
         <b>لا توجد فواتير في تصفية {name} حتى الآن.</b>
         <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
-          يحدد المالك الفواتير من «اختيار الفواتير»، ثم تظهر هنا بحسابها.
+          يحدد المالك فواتير البيع من «اختيار فواتير البيع»، ثم تظهر هنا بحسابها.
         </div>
       </div>
     );

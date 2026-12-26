@@ -76,7 +76,7 @@ export function StatementPanel({ partner, hideCards = false }: { partner: Partne
           <b>لا توجد حركات في كشف حساب {partner.name} حتى الآن.</b>
           <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
             {byCapital
-              ? 'تظهر الحركات بعد اختيار الفواتير وتسعير أصنافها من قوائم أسعار المورد.'
+              ? 'تظهر الحركات بعد اختيار فواتير الشراء وبيع بضاعتها.'
               : 'تظهر الحركات بعد تصفية الأصناف، أو تسجيل مدفوعات أو سحب.'}
             {byShipping ? ' وكذلك بعد اختيار عربيات الشحن.' : ''}
           </div>
