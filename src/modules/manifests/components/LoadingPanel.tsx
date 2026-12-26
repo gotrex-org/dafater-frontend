@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { EGP, fmtDate, todayISO } from '@/lib/format';
-import { Field, MoneyInput, Spinner, StatCard, StatsGrid } from '@/components/common';
+import { Field, MoneyInput, Spinner } from '@/components/common';
 import { useAllTreasury } from '../../treasury/hooks';
 import { useLoadingStatement, usePayLoading, useRemoveLoadingPayment, useRemoveShippingExpense } from '../hooks';
 import type { LoadingRow } from '../dtos';
@@ -15,11 +15,23 @@ const selectStyle = { width: '100%', padding: '11px 12px', border: '1.5px solid 
 const plate = (m: NonNullable<LoadingRow['manifest']>) =>
   [m.vehicleNo, m.trailerNo].filter(Boolean).join(' / ') || m.vehicleLabel || 'بدون رقم';
 
+/** الرصيد بصيغة كشف الحساب: موجب = له (مستحق للتحميل)، سالب = عليه (مسدّد زيادة). */
+function BalanceText({ value, big }: { value: number; big?: boolean }) {
+  if (Math.abs(value) < 0.005) return <span className="num">0</span>;
+  const owed = value > 0;
+  return (
+    <span className={`num ${owed ? 'cre' : 'deb'}`} style={big ? { fontSize: 26, fontWeight: 800 } : { fontWeight: 700 }}>
+      {EGP(Math.abs(value))} <span style={{ fontSize: big ? 16 : 12 }}>{owed ? 'له' : 'عليه'}</span>
+    </span>
+  );
+}
+
 export function LoadingPanel({ from, to, editable }: { from: string; to: string; editable: boolean }) {
   const { data, isLoading } = useLoadingStatement(from, to);
   const removePay = useRemoveLoadingPayment();
   const removeLoad = useRemoveShippingExpense();
   const [err, setErr] = useState('');
+  const [paying, setPaying] = useState(false);
 
   if (isLoading || !data) return <Spinner />;
 
@@ -30,59 +42,63 @@ export function LoadingPanel({ from, to, editable }: { from: string; to: string;
     m.mutate(r.id, { onError: (e: any) => setErr(e?.message || 'تعذر الحذف') });
   };
   const deleting = (removePay.isPending ? removePay.variables : removeLoad.isPending ? removeLoad.variables : null) as string | null;
+  const vehicles = data.rows.filter((r) => r.kind === 'LOADING').length;
+  const cols = editable ? 7 : 6;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <StatsGrid>
-        <StatCard label="تحميل الفترة" value={EGP(data.loaded)} variant="gold" />
-        <StatCard label="المسدّد في الفترة" value={EGP(data.paid)} variant="blue" />
-        <StatCard label="الرصيد المتبقي للسداد" value={EGP(data.balance)} variant={data.balance > 0.005 ? 'debit' : 'accent'} />
-      </StatsGrid>
+      <div className="card" style={{ padding: 18, display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', justifyContent: 'space-between' }}>
+        <div>
+          <div className="muted" style={{ fontSize: 13 }}>{data.account.name} — الرصيد الحالي</div>
+          <BalanceText value={data.balance} big />
+        </div>
+        <div style={{ display: 'flex', gap: 22, fontSize: 13.5, flexWrap: 'wrap' }}>
+          <div><span className="muted">تحميل الفترة</span><br /><b className="num cre">{EGP(data.loaded)}</b> <span className="muted">({vehicles} عربية)</span></div>
+          <div><span className="muted">المسدّد في الفترة</span><br /><b className="num deb">{EGP(data.paid)}</b></div>
+        </div>
+        {editable && (
+          <button type="button" className={`btn btn-sm ${paying ? 'btn-ghost' : 'btn-primary'}`} onClick={() => setPaying((v) => !v)}>
+            {paying ? 'إغلاق' : '+ سداد'}
+          </button>
+        )}
+      </div>
 
-      {editable && <PayForm balance={data.balance} />}
+      {editable && paying && <PayForm balance={data.balance} onDone={() => setPaying(false)} />}
 
-      {!data.rows.length && Math.abs(data.opening) < 0.005 ? (
-        <div className="empty">لا توجد حركات في هذه الفترة</div>
-      ) : (
+      <div className="card ledger-sheet">
         <div className="tbl-wrap">
-          <table>
+          <table className="lg-tbl">
             <thead>
               <tr>
-                <th>التاريخ</th>
-                <th>الحركة</th>
-                <th>العربية</th>
-                <th>تحميل</th>
-                <th>سداد</th>
-                <th>الرصيد</th>
-                <th>البيان</th>
+                <th>التاريخ</th><th>النوع</th><th>العربية / البيان</th><th>مدين (عليه)</th><th>دائن (له)</th><th>الرصيد</th>
                 {editable && <th />}
               </tr>
             </thead>
             <tbody>
-              {Math.abs(data.opening) >= 0.005 && (
-                <tr>
-                  <td />
-                  <td colSpan={4}><b>رصيد سابق</b></td>
-                  <td className="num"><b>{EGP(data.opening)}</b></td>
-                  <td colSpan={editable ? 2 : 1} />
-                </tr>
-              )}
+              <tr>
+                <td />
+                <td colSpan={4}><b>رصيد سابق</b></td>
+                <td><BalanceText value={data.opening} /></td>
+                {editable && <td />}
+              </tr>
               {data.rows.map((r) => (
                 <tr key={r.id}>
-                  <td>{fmtDate(r.date)}</td>
-                  <td>{r.kind === 'LOADING' ? 'تحميل' : r.kind === 'PAYMENT' ? `سداد${r.treasury ? ` من ${r.treasury}` : ''}` : r.type}</td>
                   <td>
+                    {fmtDate(r.date)}
+                    {r.manifest && <span className="muted" style={{ fontSize: 11, display: 'block' }}>كشف {r.manifest.no}</span>}
+                  </td>
+                  <td>{r.kind === 'LOADING' ? 'تحميل عربية' : r.kind === 'PAYMENT' ? 'سداد' : r.type}</td>
+                  <td style={{ fontWeight: 600 }}>
                     {r.manifest ? (
                       <>
-                        <b>{plate(r.manifest)}</b>
-                        <div className="muted" style={{ fontSize: 12 }}>كشف {r.manifest.no} · {r.manifest.clientName}</div>
+                        {plate(r.manifest)} <span className="muted" style={{ fontWeight: 400 }}>· {r.manifest.clientName}</span>
                       </>
-                    ) : <span className="muted">—</span>}
+                    ) : r.kind === 'PAYMENT' && r.treasury ? `من خزنة ${r.treasury}` : null}
+                    {r.note && <div className="muted" style={{ fontSize: 12, fontWeight: 400 }}>{r.note}</div>}
                   </td>
-                  <td className="num">{r.credit ? EGP(r.credit) : ''}</td>
-                  <td className="num">{r.debit ? EGP(r.debit) : ''}</td>
-                  <td className="num"><b>{EGP(r.balance)}</b></td>
-                  <td className="muted">{r.note ?? ''}</td>
+                  <td className="num deb">{r.debit ? EGP(r.debit) : ''}</td>
+                  <td className="num cre">{r.credit ? EGP(r.credit) : ''}</td>
+                  <td><BalanceText value={r.balance} /></td>
                   {editable && (
                     <td style={{ width: 70 }}>
                       {r.kind !== 'OTHER' && (
@@ -94,27 +110,28 @@ export function LoadingPanel({ from, to, editable }: { from: string; to: string;
                   )}
                 </tr>
               ))}
+              {!data.rows.length && <tr><td colSpan={cols} className="empty">لا توجد عربيات عليها تحميل في هذه الفترة</td></tr>}
               <tr className="mf-total">
-                <td colSpan={3}><b>إجمالي الفترة</b></td>
-                <td className="num"><b>{EGP(data.loaded)}</b></td>
-                <td className="num"><b>{EGP(data.paid)}</b></td>
-                <td className="num"><b>{EGP(data.closing)}</b></td>
-                <td colSpan={editable ? 2 : 1} />
+                <td colSpan={3} style={{ fontWeight: 800 }}>الإجمالي</td>
+                <td className="num deb">{EGP(data.paid)}</td>
+                <td className="num cre">{EGP(data.loaded)}</td>
+                <td><BalanceText value={data.closing} /></td>
+                {editable && <td />}
               </tr>
             </tbody>
           </table>
         </div>
-      )}
+      </div>
       {err && <div className="deb" style={{ fontSize: 13, fontWeight: 600 }}>{err}</div>}
       <div className="muted" style={{ fontSize: 12.5 }}>
-        التحميل يدخل تكاليف العربية وربحها وقت تسجيله، والسداد يقلّل الرصيد فقط ولا يُحسب مصروفاً مرة ثانية.
-        يمكن السداد أيضاً من «صرف وتوريد النقدية» ← الجهة «مصروفات التحميل».
+        كل عربية تم اختيار «نعم» لها في رسالة «إضافة تحميل؟» تظهر هنا بمبلغها (له). السداد من الخزنة يظهر عليه،
+        ولا يُحسب مصروفاً مرة ثانية. يمكن السداد أيضاً من «صرف وتوريد النقدية» ← الجهة «مصروفات التحميل».
       </div>
     </div>
   );
 }
 
-function PayForm({ balance }: { balance: number }) {
+function PayForm({ balance, onDone }: { balance: number; onDone: () => void }) {
   const { data: treasury } = useAllTreasury();
   const pay = usePayLoading();
   const [amount, setAmount] = useState('');
@@ -130,7 +147,7 @@ function PayForm({ balance }: { balance: number }) {
     if (!treasuryId) return setErr('اختر الخزنة التي يخرج منها المبلغ');
     pay.mutate(
       { amount: Number(amount), treasuryId, date, note: note.trim() || undefined },
-      { onSuccess: () => { setAmount(''); setNote(''); }, onError: (e: any) => setErr(e?.message || 'تعذر الحفظ') },
+      { onSuccess: () => { setAmount(''); setNote(''); onDone(); }, onError: (e: any) => setErr(e?.message || 'تعذر الحفظ') },
     );
   };
 
