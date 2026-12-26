@@ -132,10 +132,22 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest }: Props)
   // في أكثر من سطر بيتجمع، وبنود الخدمة مالهاش حمولة. لو في أصناف مكتوبة بنسأل قبل الاستبدال.
   const [docItemsErr, setDocItemsErr] = useState('');
   const [loadingDocItems, setLoadingDocItems] = useState(false);
+  // آخر أصناف نزلت من مستند، ورقم الدفعة: تغيير المستند يستبدلها من غير سؤال لو ما اتعدّلتش،
+  // والرقم بيتغيّر مع كل تعبئة فسطور الأصناف بتتبني من جديد وأسماؤها تظهر.
+  const autoItems = useRef<string | null>(null);
+  const [itemsVer, setItemsVer] = useState(0);
+  const sig = (list: ManifestItem[]) => JSON.stringify(list.filter((it) => it.name.trim() || it.qty).map((it) => [it.name.trim(), Number(it.qty) || 0]));
   const pickLink = async (value: string) => {
     setLink(value);
     setDocItemsErr('');
-    if (!value) return;
+    // أصناف المستند السابق ما اتعدّلتش؟ تتبدّل لوحدها (أو تتمسح لو مفيش مستند جديد).
+    const untouched = autoItems.current !== null && sig(items) === autoItems.current;
+    const replace = (next: ManifestItem[]) => {
+      autoItems.current = next.length ? sig(next) : null;
+      setItems(next.length ? next : [blankItem()]);
+      setItemsVer((v) => v + 1);
+    };
+    if (!value) { if (untouched) replace([]); return; }
     setLoadingDocItems(true);
     try {
       const lines: { name: string; qty: number }[] = value.startsWith('inv:')
@@ -147,11 +159,11 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest }: Props)
             .map((it) => ({ name: it.product!.name, qty: Number(it.qty) || 0 }));
       const merged = new Map<string, number>();
       for (const l of lines) if (l.qty > 0) merged.set(l.name, (merged.get(l.name) ?? 0) + l.qty);
-      if (!merged.size) return;
       const next = [...merged].map(([name, qty]) => ({ name, qty }));
-      const hasTyped = items.some((it) => it.name.trim() || it.qty);
+      if (!next.length) { if (untouched) replace([]); return; }
+      const hasTyped = !untouched && items.some((it) => it.name.trim() || it.qty);
       if (hasTyped && !window.confirm('استبدال الأصناف المكتوبة في الكشف بأصناف الفاتورة؟')) return;
-      setItems(next);
+      replace(next);
     } catch (e: any) {
       setDocItemsErr(e?.message || 'تعذر تحميل أصناف الفاتورة');
     } finally {
@@ -442,7 +454,7 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest }: Props)
             <thead><tr><th>الصنف</th><th>الكمية</th><th></th></tr></thead>
             <tbody>
               {items.map((it, i) => (
-                <tr key={i}>
+                <tr key={`${itemsVer}-${i}`}>
                   <td style={{ minWidth: 240 }}>
                     <ProductCombobox
                       products={products?.data ?? []}
