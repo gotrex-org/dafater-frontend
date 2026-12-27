@@ -21,6 +21,7 @@ import { ForexView } from '@/modules/forex/components/ForexView';
 import { OrdersView } from '@/modules/orders/components/OrdersView';
 import { SettlementView } from '@/modules/settlement/components/SettlementView';
 import { NotificationsView } from '@/modules/notifications/components/NotificationsView';
+import { ClosingView } from '@/modules/treasury-closing/components/ClosingView';
 
 // Every app section. `nav` marks the ones shown in the top bar (in this order); `view` is
 // the permission key. `primaryOnly` restricts to the owner account. Sections stay mounted
@@ -49,6 +50,7 @@ export const SECTIONS: SectionDef[] = [
   { view: 'ledger',       href: '/ledger',       label: 'كشف الحساب',        Component: LedgerView,     nav: true },
   { view: 'inventory',    href: '/inventory',    label: 'المخازن',           Component: InventoryView,  nav: true },
   { view: 'treasury',     href: '/treasury',     label: 'الخزنة',            Component: TreasuryView,   nav: true },
+  { view: 'closing',      href: '/closing',      label: 'تقفيل الخزنة',      Component: ClosingView,    nav: true },
   { view: 'settings',     href: '/settings',     label: 'الإعدادات',         Component: SettingsView,   nav: true },
   { view: 'audit',        href: '/audit',        label: 'سجل النشاط',        Component: AuditView,      nav: true },
   { view: 'settlement',   href: '/settlement',   label: 'تصفية',             Component: SettlementView, nav: true },

@@ -1120,3 +1120,27 @@ header.appbar .userbox .ntf-panel b { color: var(--ink); }
 .push-help-box > b { font-size: 17px; }
 .push-help-box ol { margin: 0; padding-inline-start: 22px; display: grid; gap: 10px; overflow-y: auto; min-height: 0; }
 .push-help-box .btn { flex-shrink: 0; justify-content: center; }
+
+/* تقفيل الخزنة */
+.closing { max-width: 620px; display: grid; gap: 14px; margin-bottom: 20px; }
+.closing-card { padding: 16px; display: grid; gap: 14px; }
+.closing-card h3, .closing-card p { margin: 0; }
+.closing-last { color: var(--ink-soft); line-height: 1.8; }
+.closing-card .cre { color: var(--credit); }
+.closing-card .deb { color: var(--debit); }
+.closing-sum { margin: 0; display: grid; gap: 6px; }
+.closing-sum > div, .closing-system { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.closing-sum dd { margin: 0; font-weight: 600; white-space: nowrap; }
+.closing-system { border-top: 1px solid var(--line); padding-top: 12px; }
+.closing-system b { font-size: 22px; white-space: nowrap; }
+.closing-field { display: grid; gap: 6px; }
+.closing-field input { width: 100%; font-size: 18px; padding: 12px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); }
+.closing-diff { font-size: 18px; font-weight: 700; }
+.closing-go { justify-content: center; padding: 14px; font-size: 16px; }
+.closing-warn { display: grid; gap: 10px; padding: 12px; border-radius: 10px; background: #fdf3e1; border: 1px solid var(--gold); }
+.closing-warn .btn { justify-content: center; }
+.closing-moves summary { cursor: pointer; padding: 6px 0; }
+.closing-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.closing-list li { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--line); white-space: pre-line; overflow-wrap: anywhere; }
+.closing-list li:first-child { border-top: 0; }
+.closing-list small { color: var(--ink-soft); }

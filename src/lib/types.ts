@@ -23,6 +23,7 @@ export interface AuthUser {
   ledgerPartyIds: string[];   // empty = all; otherwise restricted to these party UIDs
   treasuryIds: string[];      // empty = all; otherwise restricted to these treasury UIDs
   notifyTreasuryIds?: string[]; // خزن تصل إشعارات حركاتها على الموبايل؛ فارغة = لا شيء
+  closeTreasuryIds?: string[];  // خزن يقفلها هذا المستخدم؛ فارغة = لا تظهر شاشة التقفيل
   role: 'STAFF' | 'CUSTOMER';
   partyId?: string;
   partyName?: string;

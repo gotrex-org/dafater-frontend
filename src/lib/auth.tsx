@@ -162,6 +162,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (view === 'settlement') return !!user.isPrimary || !!user.settlementLinked;
     // الإشعارات لمن حُددت له خزن يتابعها
     if (view === 'notifications') return !!user.notifyTreasuryIds?.length;
+    // التقفيل لمن حُدد له فقط، حتى المالك لا يراه
+    if (view === 'closing') return !!user.closeTreasuryIds?.length;
     return user.admin || user.views.includes(view);
   };
 
