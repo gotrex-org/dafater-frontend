@@ -1113,3 +1113,10 @@ header.appbar .userbox .ntf-panel b { color: var(--ink); }
 @media (max-width: 640px) {
   .ntf-panel { position: fixed; top: 52px; inset-inline: 8px; width: auto; max-height: calc(100dvh - 70px); }
 }
+
+/* خطوات تفعيل الإشعارات: في وسط الجزء الظاهر، فلا يغطيها شريط Safari السفلي */
+.push-help { position: fixed; top: 0; inset-inline: 0; height: 100vh; height: 100dvh; z-index: 90; background: rgba(28,42,51,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.push-help-box { background: var(--surface); color: var(--ink); border-radius: 14px; width: 100%; max-width: 420px; max-height: 100%; display: flex; flex-direction: column; gap: 12px; padding: 16px; font-size: 15px; }
+.push-help-box > b { font-size: 17px; }
+.push-help-box ol { margin: 0; padding-inline-start: 22px; display: grid; gap: 10px; overflow-y: auto; min-height: 0; }
+.push-help-box .btn { flex-shrink: 0; justify-content: center; }

@@ -44,7 +44,8 @@ export function NotificationBell() {
     if (!open) return;
     const outside = (e: MouseEvent) => {
       const t = e.target as Element;
-      if (!box.current?.contains(t)) setOpen(false);
+      // شرح التفعيل يُعرض خارج القائمة، والضغط فيه لا يغلقها
+      if (!box.current?.contains(t) && !t.closest('.push-help')) setOpen(false);
     };
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
     document.addEventListener('mousedown', outside);

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { disablePush, enablePush, pushState, PUSH_STATE_EVENT, refreshPush, type PushState } from '@/lib/push';
 import { toast } from '@/lib/toast';
 
@@ -8,10 +9,10 @@ const HELP: Partial<Record<PushState, { title: string; steps: string[] }>> = {
   'needs-install': {
     title: 'تفعيل الإشعارات على الآيفون',
     steps: [
-      'افتح الموقع من متصفح Safari.',
-      'اضغط زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية».',
-      'افتح «دفاتر» من الأيقونة الجديدة وسجّل الدخول.',
-      'اضغط «تفعيل الإشعارات» ووافق.',
+      'اضغط زر المشاركة في Safari (مربع يخرج منه سهم لأعلى). إذا لم يظهر، اضغط زر النقاط الثلاث أولاً.',
+      'انزل في القائمة واختر «إضافة إلى الشاشة الرئيسية»، ثم «إضافة».',
+      'أغلق Safari وافتح «دفاتر» من الأيقونة الجديدة، وسجّل الدخول.',
+      'اضغط «تفعيل الإشعارات»، ثم «السماح».',
       'يلزم إصدار iOS 16.4 أو أحدث.',
     ],
   },
@@ -69,13 +70,15 @@ export function PushToggle({ className = 'logout', hideWhenOn = false }: { class
       <button className={className} onClick={click} disabled={busy} title={state === 'on' ? 'الإشعارات مفعّلة على هذا الجهاز' : undefined}>
         {state === 'on' ? 'إيقاف على هذا الجهاز' : 'تفعيل الإشعارات'}
       </button>
-      {help && info && (
-        <div className="modal-overlay" onClick={() => setHelp(false)}>
-          <div className="modal" style={{ maxWidth: 440, width: '94%', color: 'var(--ink)' }} onClick={(e) => e.stopPropagation()}>
-            <div className="modal-head"><span>{info.title}</span><button className="btn btn-ghost btn-sm" onClick={() => setHelp(false)}>×</button></div>
-            <div className="modal-body"><ol style={{ margin: 0, paddingInlineStart: 20, display: 'grid', gap: 8 }}>{info.steps.map((s) => <li key={s}>{s}</li>)}</ol></div>
+      {help && info && createPortal(
+        <div className="push-help" onClick={() => setHelp(false)}>
+          <div className="push-help-box" role="dialog" aria-label={info.title} onClick={(e) => e.stopPropagation()}>
+            <b>{info.title}</b>
+            <ol>{info.steps.map((s) => <li key={s}>{s}</li>)}</ol>
+            <button className="btn btn-primary" onClick={() => setHelp(false)}>حسناً</button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );
