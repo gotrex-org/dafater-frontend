@@ -14,12 +14,14 @@ import { useWarehouseDueCount } from '@/modules/warehouse-expenses/hooks';
 import { RemindersView } from '@/modules/reminders/components/RemindersView';
 import { useDeleteRequests } from '@/modules/delete-requests/hooks';
 import { DeleteRequestsView } from '@/modules/delete-requests/components/DeleteRequestsView';
+import { PushToggle } from '@/components/PushToggle';
+import { OPEN_TREASURY_EVENT } from '@/lib/push';
 
 // Sections render as normal full pages inside <SectionOutlet/>, but each is a mounted
 // window with a "🗕 تصغير" button — minimizing sends it to the bottom dock with its state
 // intact. Route children aren't rendered here; the outlet renders the active section.
 function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimary: boolean; onLogout: () => void }) {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   const { navigateSection, newSection, activeSectionView } = useWindows();
   const pathname = usePathname();
   const router = useRouter();
@@ -46,6 +48,19 @@ function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimar
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
+  // الضغط على إشعار والموقع مفتوح (public/sw.js)
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const onMessage = (e: MessageEvent) => {
+      const url = e.data?.type === 'open' ? String(e.data.url) : '';
+      if (!url.startsWith('/treasury')) return;
+      router.push(url);
+      window.dispatchEvent(new CustomEvent(OPEN_TREASURY_EVENT, { detail: new URLSearchParams(url.split('?')[1]).get('t') }));
+    };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, [router]);
+
   const navSections = SECTIONS.filter((s) => s.nav && canOpenSection(s, can, isPrimary));
   const dueCount = (due?.count ?? 0) + (whDue?.count ?? 0);
 
@@ -68,6 +83,7 @@ function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimar
               🗑 {deleteRequests.length} طلب حذف
             </button>
           )}
+          {!!user?.notifyTreasuryIds?.length && <PushToggle />}
           <span>أهلاً بك <b>{userName}</b></span>
           <button className="logout" onClick={onLogout}>خروج</button>
         </div>

@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, ReactNode } fro
 import { setToken } from './api';
 import { authApi } from '@/modules/auth/api';
 import type { AuthUser } from './types';
+import { rememberTarget } from './push';
 
 const USER_KEY = 'dafater-user';
 const TOKEN_KEY = 'dafater-token';
@@ -46,6 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logoutRef = useRef<() => void>(() => {});
 
   useEffect(() => {
+    rememberTarget();
     // Load user from localStorage immediately (no flash on refresh)
     // فتح تاني يوم / بعد نوم اللابتوب: آخر حركة عدى عليها أكتر من مدة الخمول → خروج.
     if (localStorage.getItem(USER_KEY) && idleExpired()) {
