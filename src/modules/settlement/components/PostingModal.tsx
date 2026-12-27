@@ -28,12 +28,17 @@ export function PostingModal({ partner, id, onClose }: { partner: Partner; id: s
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" style={{ maxWidth: 900, width: '100%' }} onClick={(e) => e.stopPropagation()}>
+      {/* الترحيل الكبير أطول من الشاشة: السكرول للأصناف، والعنوان وزر الإغلاق ثابتين */}
+      <div
+        className="modal"
+        style={{ maxWidth: 900, width: '100%', maxHeight: '100%', display: 'flex', flexDirection: 'column' }}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-head">
           <b>{data ? `ترحيل #${data.no} — ${partner.name}` : 'ترحيل'}</b>
           <button className="btn btn-ghost btn-sm" onClick={onClose}>×</button>
         </div>
-        <div className="modal-body">
+        <div className="modal-body modal-scroll">
           {isLoading || !data ? <Spinner /> : (
             <>
               <div className="muted" style={{ fontSize: 13, marginBottom: 8 }}>

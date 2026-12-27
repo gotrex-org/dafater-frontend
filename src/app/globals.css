@@ -169,6 +169,8 @@ tbody td { font-weight: 500; } /* بيانات بخط bold خفيف */
 .modal { background: #fff; border-radius: 14px; width: 100%; max-width: 440px; box-shadow: 0 30px 80px rgba(0,0,0,.35); overflow: hidden; }
 .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 16px; }
 .modal-body { padding: 8px 16px 16px; }
+/* محتوى أطول من الشاشة: السكرول هنا، ورأس النافذة ثابت */
+.modal-scroll { overflow-y: auto; min-height: 0; -webkit-overflow-scrolling: touch; }
 
 /* ---------------- product combobox (type-ahead) ---------------- */
 .combo { position: relative; min-width: 200px; }
@@ -343,6 +345,8 @@ tbody td { font-weight: 500; } /* بيانات بخط bold خفيف */
   /* modal — slides up from bottom on mobile */
   .modal-overlay { padding: 0; align-items: flex-end; }
   .modal { max-width: 100%; border-radius: 14px 14px 0 0; }
+  /* مسافة تحت آخر زر حتى لا تغطيه أيقونة المساعد العائمة */
+  .modal-scroll { padding-bottom: 88px; }
 
   /* form-grid: force 1 column regardless of content */
   .form-grid { grid-template-columns: 1fr !important; padding: 12px; }
