@@ -22,7 +22,7 @@ export function LoginForm() {
     const can = (view: string) => user.admin || user.views.includes(view);
     const target = firstAllowedSection(can, !!user.isPrimary);
     // جاء من إشعار خزنة والجلسة منتهية: نكمل إلى الخزنة نفسها
-    const fromNotification = can('treasury') ? takeTarget() : null;
+    const fromNotification = takeTarget();
     router.replace(fromNotification ?? target?.href ?? '/dashboard');
   }, [user, router]);
 

@@ -76,7 +76,7 @@ function PermTree({ admin, views, setViews }: { admin: boolean; views: string[];
   );
 }
 
-function MultiSelectPicker({ value, onChange, allItems, title, unitLabel, emptyHint, addPlaceholder, zeroLabel = '(يشوف الكل)' }: {
+function MultiSelectPicker({ value, onChange, allItems, title, unitLabel, emptyHint, addPlaceholder }: {
   value: string[];
   onChange: (ids: string[]) => void;
   allItems: { id: string; name: string }[];
@@ -84,7 +84,6 @@ function MultiSelectPicker({ value, onChange, allItems, title, unitLabel, emptyH
   unitLabel: string; // e.g. "عميل" / "خزينة"
   emptyHint: string;
   addPlaceholder: string;
-  zeroLabel?: string;
 }) {
   const [search, setSearch] = useState('');
   const [showAdd, setShowAdd] = useState(false);
@@ -98,7 +97,7 @@ function MultiSelectPicker({ value, onChange, allItems, title, unitLabel, emptyH
         <span style={{ fontWeight: 700, fontSize: 13 }}>
           {title}
           <span className="muted" style={{ fontWeight: 400, marginInlineStart: 8 }}>
-            {value.length === 0 ? zeroLabel : `${value.length} ${unitLabel}`}
+            {value.length === 0 ? '(يشوف الكل)' : `${value.length} ${unitLabel}`}
           </span>
         </span>
         <div style={{ display: 'flex', gap: 6 }}>
@@ -195,7 +194,6 @@ function UserRow({ user, canDelete }: { user: User; canDelete: boolean }) {
   const [views, setViews] = useState<string[]>(user.views);
   const [ledgerPartyIds, setLedgerPartyIds] = useState<string[]>(user.ledgerPartyIds ?? []);
   const [treasuryIds, setTreasuryIds] = useState<string[]>(user.treasuryIds ?? []);
-  const [notifyTreasuryIds, setNotifyTreasuryIds] = useState<string[]>(user.notifyTreasuryIds ?? []);
   const [pin, setPin] = useState('');
   const [showPin, setShowPin] = useState(false);
   const [msg, setMsg] = useState('');
@@ -221,7 +219,6 @@ function UserRow({ user, canDelete }: { user: User; canDelete: boolean }) {
           views: role === 'STAFF' ? views : [],
           ledgerPartyIds: role === 'STAFF' ? ledgerPartyIds : [],
           treasuryIds: role === 'STAFF' ? treasuryIds : [],
-          notifyTreasuryIds: role === 'STAFF' ? notifyTreasuryIds : [],
           ...(pin ? { pin } : {}),
         },
       },
@@ -232,7 +229,6 @@ function UserRow({ user, canDelete }: { user: User; canDelete: boolean }) {
             name: updated.name, admin: updated.admin, views: updated.views,
             ledgerPartyIds: updated.ledgerPartyIds,
             treasuryIds: updated.treasuryIds,
-            notifyTreasuryIds: updated.notifyTreasuryIds,
             role: updated.role as any, partyId: updated.party?.id, partyName: updated.party?.name,
           });
         },
@@ -310,16 +306,6 @@ function UserRow({ user, canDelete }: { user: User; canDelete: boolean }) {
                   addPlaceholder="ابحث عن خزينة لإضافتها…"
                 />
               )}
-              <MultiSelectPicker
-                value={notifyTreasuryIds}
-                onChange={setNotifyTreasuryIds}
-                allItems={allTreasuries}
-                title="إشعارات الخزن على الموبايل"
-                unitLabel="خزنة"
-                zeroLabel="(بدون إشعارات)"
-                emptyHint="لن تصل إشعارات. اختر خزنة ليصل إشعار بكل حركة عليها، ثم يفعّل المستخدم الإشعارات من موبايله."
-                addPlaceholder="ابحث عن خزنة لإضافتها…"
-              />
             </>
           )}
 
@@ -356,7 +342,6 @@ function NewUser() {
   const [views, setViews] = useState<string[]>(['dash']);
   const [ledgerPartyIds, setLedgerPartyIds] = useState<string[]>([]);
   const [treasuryIds, setTreasuryIds] = useState<string[]>([]);
-  const [notifyTreasuryIds, setNotifyTreasuryIds] = useState<string[]>([]);
   const [msg, setMsg] = useState('');
 
   const allClients = clients?.data ?? [];
@@ -375,11 +360,11 @@ function NewUser() {
       {
         name: name.trim(), username: username.trim(), pin, role,
         ...(role === 'CUSTOMER'
-          ? { partyId, admin: false, views: [], ledgerPartyIds: [], treasuryIds: [], notifyTreasuryIds: [] }
-          : { admin, views: admin ? [] : views, ledgerPartyIds: admin ? [] : ledgerPartyIds, treasuryIds: admin ? [] : treasuryIds, notifyTreasuryIds }),
+          ? { partyId, admin: false, views: [], ledgerPartyIds: [], treasuryIds: [] }
+          : { admin, views: admin ? [] : views, ledgerPartyIds: admin ? [] : ledgerPartyIds, treasuryIds: admin ? [] : treasuryIds }),
       },
       {
-        onSuccess: () => { setName(''); setUsername(''); setPin(''); setAdmin(false); setViews(['dash']); setLedgerPartyIds([]); setTreasuryIds([]); setNotifyTreasuryIds([]); setPartyId(''); setRole('STAFF'); setOpen(false); },
+        onSuccess: () => { setName(''); setUsername(''); setPin(''); setAdmin(false); setViews(['dash']); setLedgerPartyIds([]); setTreasuryIds([]); setPartyId(''); setRole('STAFF'); setOpen(false); },
         onError: (e: any) => setMsg(e.message),
       },
     );
@@ -441,16 +426,6 @@ function NewUser() {
               addPlaceholder="ابحث عن خزينة لإضافتها…"
             />
           )}
-          <MultiSelectPicker
-            value={notifyTreasuryIds}
-            onChange={setNotifyTreasuryIds}
-            allItems={allTreasuries}
-            title="إشعارات الخزن على الموبايل"
-            unitLabel="خزنة"
-            zeroLabel="(بدون إشعارات)"
-            emptyHint="لن تصل إشعارات. اختر خزنة ليصل إشعار بكل حركة عليها، ثم يفعّل المستخدم الإشعارات من موبايله."
-            addPlaceholder="ابحث عن خزنة لإضافتها…"
-          />
         </>
       )}
 

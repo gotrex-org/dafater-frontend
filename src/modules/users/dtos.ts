@@ -7,7 +7,6 @@ export interface User {
   views: string[];
   ledgerPartyIds: string[];
   treasuryIds: string[];
-  notifyTreasuryIds?: string[]; // خزن تصل إشعارات حركاتها على الموبايل؛ فارغة = لا شيء
   role: 'STAFF' | 'CUSTOMER';
   party?: { id: string; name: string } | null;
   createdAt?: string;
@@ -23,7 +22,6 @@ export interface CreateUserDto {
   views?: string[];
   ledgerPartyIds?: string[];
   treasuryIds?: string[];
-  notifyTreasuryIds?: string[];
   role?: 'STAFF' | 'CUSTOMER';
   partyId?: string;
 }

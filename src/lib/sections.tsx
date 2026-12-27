@@ -20,6 +20,7 @@ import { ReportsSection } from '@/modules/reports/components/ReportsView';
 import { ForexView } from '@/modules/forex/components/ForexView';
 import { OrdersView } from '@/modules/orders/components/OrdersView';
 import { SettlementView } from '@/modules/settlement/components/SettlementView';
+import { NotificationsView } from '@/modules/notifications/components/NotificationsView';
 
 // Every app section. `nav` marks the ones shown in the top bar (in this order); `view` is
 // the permission key. `primaryOnly` restricts to the owner account. Sections stay mounted
@@ -54,6 +55,8 @@ export const SECTIONS: SectionDef[] = [
   { view: 'today',        href: '/today',        label: 'التقارير',          Component: ReportsSection, nav: true, primaryOnly: true },
   { view: 'forex',        href: '/forex',        label: 'الدولار',           Component: ForexView },
   { view: 'orders',       href: '/orders',       label: 'الطلبيات',          Component: OrdersView },
+  // يُفتح من جرس الإشعارات
+  { view: 'notifications', href: '/notifications', label: 'الإشعارات',        Component: NotificationsView },
 ];
 
 export const sectionByHref = (path: string): SectionDef | undefined =>

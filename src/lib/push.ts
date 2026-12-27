@@ -3,6 +3,7 @@
 import { api } from './api';
 
 export type PushState = 'on' | 'off' | 'denied' | 'needs-install' | 'unsupported';
+export const PUSH_STATE_EVENT = 'dafater:push-state';
 
 const isIos = () =>
   /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -84,6 +85,23 @@ export function rememberTarget() {
   }
 }
 
+// آخر خزنة طُلبت من إشعار، لشاشة خزنة تُفتح الآن لأول مرة قبل أن يتغير العنوان
+let pendingTreasury = '';
+export const clearPendingTreasury = () => { pendingTreasury = ''; };
+
+/** شاشة الخزنة المفتوحة تتحول إلى خزنة الإشعار. */
+export function announceTreasury(url: string) {
+  pendingTreasury = targetIn(url.split('?')[1] ?? '') ?? '';
+  window.dispatchEvent(new CustomEvent(OPEN_TREASURY_EVENT, { detail: pendingTreasury }));
+}
+
+// فتح قسم من الجرس أو صفحة الإشعارات — ينفذه (app)/layout.tsx ويعيد القسم لو كان مصغّراً
+export const GO_EVENT = 'dafater:go';
+export const goTo = (url: string) => window.dispatchEvent(new CustomEvent(GO_EVENT, { detail: url }));
+
+/** رقم الإشعار في رابط إشعار الموبايل. */
+export const notificationIn = (search: string) => new URLSearchParams(search).get('n');
+
 export function takeTarget(): string | null {
   const t = sessionStorage.getItem(TARGET_KEY);
   sessionStorage.removeItem(TARGET_KEY);
@@ -91,4 +109,4 @@ export function takeTarget(): string | null {
 }
 
 export const treasuryFromUrl = () =>
-  (typeof window !== 'undefined' && location.pathname === '/treasury' && targetIn(location.search)) || '';
+  pendingTreasury || (typeof window !== 'undefined' && location.pathname === '/treasury' && targetIn(location.search)) || '';

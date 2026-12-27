@@ -5,9 +5,13 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', (e) => {
   let m = {};
   try { m = e.data.json(); } catch { /* رسالة بلا محتوى */ }
-  e.waitUntil(self.registration.showNotification(m.title || 'دفاتر', {
-    body: m.body || '', dir: 'rtl', lang: 'ar', icon: '/icon-192.png', data: { url: m.url || '/' },
-  }));
+  e.waitUntil(Promise.all([
+    self.registration.showNotification(m.title || 'دفاتر', {
+      body: m.body || '', dir: 'rtl', lang: 'ar', icon: '/icon-192.png', data: { url: m.url || '/' },
+    }),
+    // الجرس في الصفحات المفتوحة يتحدّث فوراً
+    self.clients.matchAll({ type: 'window' }).then((all) => all.forEach((c) => c.postMessage({ type: 'notification' }))),
+  ]));
 });
 
 self.addEventListener('notificationclick', (e) => {

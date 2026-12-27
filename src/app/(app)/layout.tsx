@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { CustomerPortal } from '@/modules/portal/CustomerPortal';
@@ -15,13 +15,16 @@ import { RemindersView } from '@/modules/reminders/components/RemindersView';
 import { useDeleteRequests } from '@/modules/delete-requests/hooks';
 import { DeleteRequestsView } from '@/modules/delete-requests/components/DeleteRequestsView';
 import { PushToggle } from '@/components/PushToggle';
-import { OPEN_TREASURY_EVENT } from '@/lib/push';
+import { announceTreasury, GO_EVENT, notificationIn } from '@/lib/push';
+import { NotificationBell } from '@/modules/notifications/components/NotificationBell';
+import { notificationKeys, useSetRead } from '@/modules/notifications/hooks';
+import { useQueryClient } from '@tanstack/react-query';
 
 // Sections render as normal full pages inside <SectionOutlet/>, but each is a mounted
 // window with a "🗕 تصغير" button — minimizing sends it to the bottom dock with its state
 // intact. Route children aren't rendered here; the outlet renders the active section.
 function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimary: boolean; onLogout: () => void }) {
-  const { can, user } = useAuth();
+  const { can } = useAuth();
   const { navigateSection, newSection, activeSectionView } = useWindows();
   const pathname = usePathname();
   const router = useRouter();
@@ -43,23 +46,53 @@ function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimar
     const s = sectionByHref(pathname);
     if (!s) return;
     if (canOpenSection(s, can, isPrimary)) { openSection(s); return; }
+    // إشعار خزنة لمن لا يملك صلاحية الخزنة
+    if (s.view === 'treasury' && notificationIn(location.search)) { router.replace('/notifications'); return; }
     const fallback = firstAllowedSection(can, isPrimary);
     if (fallback && fallback.href !== pathname) router.replace(fallback.href);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
-  // الضغط على إشعار والموقع مفتوح (public/sw.js)
+  const qc = useQueryClient();
+  const { mutate: setRead } = useSetRead();
+  const notified = can('notifications');
+
+  // فُتح الموقع من إشعار الموبايل: الإشعار يصير مقروءاً
   useEffect(() => {
-    if (!('serviceWorker' in navigator)) return;
+    const n = notificationIn(location.search);
+    if (n) setRead({ id: n, read: true });
+  }, [pathname, setRead]);
+
+  const go = (url: string) => {
+    const s = sectionByHref(url.split('?')[0]);
+    if (!s || !canOpenSection(s, can, isPrimary)) return;
+    if (s.view === 'treasury') announceTreasury(url);
+    openSection(s);
+    router.push(url);
+  };
+  const goRef = useRef(go);
+  goRef.current = go;
+  useEffect(() => {
+    const onGo = (e: Event) => goRef.current((e as CustomEvent<string>).detail);
+    window.addEventListener(GO_EVENT, onGo);
+    return () => window.removeEventListener(GO_EVENT, onGo);
+  }, []);
+
+  // رسائل public/sw.js: وصل إشعار، أو ضغط عليه والموقع مفتوح
+  useEffect(() => {
+    if (!notified || !('serviceWorker' in navigator)) return;
     const onMessage = (e: MessageEvent) => {
+      if (e.data?.type === 'notification') { qc.invalidateQueries({ queryKey: notificationKeys.all }); return; }
       const url = e.data?.type === 'open' ? String(e.data.url) : '';
       if (!url.startsWith('/treasury')) return;
-      router.push(url);
-      window.dispatchEvent(new CustomEvent(OPEN_TREASURY_EVENT, { detail: new URLSearchParams(url.split('?')[1]).get('t') }));
+      const n = notificationIn(url.split('?')[1] ?? '');
+      if (n) setRead({ id: n, read: true });
+      goRef.current(can('treasury') ? url : '/notifications');
     };
     navigator.serviceWorker.addEventListener('message', onMessage);
     return () => navigator.serviceWorker.removeEventListener('message', onMessage);
-  }, [router]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notified, qc, setRead]);
 
   const navSections = SECTIONS.filter((s) => s.nav && canOpenSection(s, can, isPrimary));
   const dueCount = (due?.count ?? 0) + (whDue?.count ?? 0);
@@ -83,8 +116,9 @@ function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimar
               🗑 {deleteRequests.length} طلب حذف
             </button>
           )}
-          {!!user?.notifyTreasuryIds?.length && <PushToggle />}
+          {notified && <PushToggle hideWhenOn />}
           <span>أهلاً بك <b>{userName}</b></span>
+          {notified && <NotificationBell />}
           <button className="logout" onClick={onLogout}>خروج</button>
         </div>
       </header>

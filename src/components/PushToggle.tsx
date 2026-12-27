@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { disablePush, enablePush, pushState, refreshPush, type PushState } from '@/lib/push';
+import { disablePush, enablePush, pushState, PUSH_STATE_EVENT, refreshPush, type PushState } from '@/lib/push';
 import { toast } from '@/lib/toast';
 
 const HELP: Partial<Record<PushState, { title: string; steps: string[] }>> = {
@@ -28,20 +28,27 @@ const HELP: Partial<Record<PushState, { title: string; steps: string[] }>> = {
   },
 };
 
-// يظهر فقط لمستخدم حُددت له خزن في «إشعارات الخزن على الموبايل».
-export function PushToggle() {
-  const [state, setState] = useState<PushState | null>(null);
+// يظهر فقط لمستخدم حُددت له خزن في «إشعارات الخزن». hideWhenOn: زر البار العلوي يختفي بعد التفعيل،
+// والتحكم يبقى من قائمة الجرس.
+export function PushToggle({ className = 'logout', hideWhenOn = false }: { className?: string; hideWhenOn?: boolean }) {
+  const [state, setLocal] = useState<PushState | null>(null);
   const [busy, setBusy] = useState(false);
   const [help, setHelp] = useState(false);
 
+  // زر البار وزر القائمة يعرضان نفس الحالة
+  const setState = (s: PushState) => window.dispatchEvent(new CustomEvent(PUSH_STATE_EVENT, { detail: s }));
+
   useEffect(() => {
+    const sync = (e: Event) => setLocal((e as CustomEvent<PushState>).detail);
+    window.addEventListener(PUSH_STATE_EVENT, sync);
     pushState().then((s) => {
-      setState(s);
+      setLocal(s);
       if (s === 'on') refreshPush().catch(() => {});
-    }).catch(() => setState('unsupported'));
+    }).catch(() => setLocal('unsupported'));
+    return () => window.removeEventListener(PUSH_STATE_EVENT, sync);
   }, []);
 
-  if (!state) return null;
+  if (!state || (hideWhenOn && state === 'on')) return null;
 
   const click = async () => {
     if (HELP[state]) { setHelp(true); return; }
@@ -59,8 +66,8 @@ export function PushToggle() {
   const info = HELP[state];
   return (
     <>
-      <button className="logout" onClick={click} disabled={busy} title={state === 'on' ? 'الإشعارات مفعّلة على هذا الجهاز' : undefined}>
-        {state === 'on' ? '🔔 مفعّلة' : '🔔 تفعيل الإشعارات'}
+      <button className={className} onClick={click} disabled={busy} title={state === 'on' ? 'الإشعارات مفعّلة على هذا الجهاز' : undefined}>
+        {state === 'on' ? 'إيقاف على هذا الجهاز' : 'تفعيل الإشعارات'}
       </button>
       {help && info && (
         <div className="modal-overlay" onClick={() => setHelp(false)}>
