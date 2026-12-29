@@ -16,6 +16,7 @@ import { ExpenseCategoriesManager } from '../../expense-categories/components/Ex
 import { RecordOpener } from '../../records/RecordOpener';
 import { confirmCascadeDelete } from '@/lib/cascadeDelete';
 import { colorFor, rowTint } from '@/lib/userColor';
+import { clearPendingTreasury, OPEN_TREASURY_EVENT, treasuryFromUrl } from '@/lib/push';
 import { ActivityBadge } from '@/lib/activity';
 import type { TreasuryAccount, TreasuryMovement, ExpenseByCategory } from '../dtos';
 
@@ -37,8 +38,16 @@ export function TreasuryView() {
   const { can, user } = useAuth();
   const { data: accounts } = useAllTreasury();
   const { data: byCat } = useExpensesByCategory();
-  const [filterTreasuryId, setFilterTreasuryId] = useState('');
+  const [filterTreasuryId, setFilterTreasuryId] = useState<string>(treasuryFromUrl);
   const { page, setPage, pageSize, setPageSize } = useTableState();
+  // إشعار خزنة والشاشة مفتوحة: تتحول إلى خزنته
+  useEffect(() => {
+    clearPendingTreasury();
+    const open = (e: Event) => { clearPendingTreasury(); setFilterTreasuryId((e as CustomEvent<string | null>).detail ?? ''); setPage(1); };
+    window.addEventListener(OPEN_TREASURY_EVENT, open);
+    return () => window.removeEventListener(OPEN_TREASURY_EVENT, open);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // فلتر الحركات: بحث حر (أرقام وحروف) ومن/إلى على تاريخ الحركة
   const [search, setSearch] = useState('');
   const [debounced, setDebounced] = useState('');

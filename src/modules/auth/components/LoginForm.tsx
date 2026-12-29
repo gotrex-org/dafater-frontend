@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { firstAllowedSection } from '@/lib/sections';
+import { takeTarget } from '@/lib/push';
 
 export function LoginForm() {
   const { login, user } = useAuth();
@@ -20,7 +21,9 @@ export function LoginForm() {
     if (!user) return;
     const can = (view: string) => user.admin || user.views.includes(view);
     const target = firstAllowedSection(can, !!user.isPrimary);
-    router.replace(target?.href ?? '/dashboard');
+    // جاء من إشعار خزنة والجلسة منتهية: نكمل إلى الخزنة نفسها
+    const fromNotification = takeTarget();
+    router.replace(fromNotification ?? target?.href ?? '/dashboard');
   }, [user, router]);
 
   const submit = async () => {

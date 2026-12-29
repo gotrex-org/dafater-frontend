@@ -169,6 +169,8 @@ tbody td { font-weight: 500; } /* بيانات بخط bold خفيف */
 .modal { background: #fff; border-radius: 14px; width: 100%; max-width: 440px; box-shadow: 0 30px 80px rgba(0,0,0,.35); overflow: hidden; }
 .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 16px; }
 .modal-body { padding: 8px 16px 16px; }
+/* محتوى أطول من الشاشة: السكرول هنا، ورأس النافذة ثابت */
+.modal-scroll { overflow-y: auto; min-height: 0; -webkit-overflow-scrolling: touch; }
 
 /* ---------------- product combobox (type-ahead) ---------------- */
 .combo { position: relative; min-width: 200px; }
@@ -343,6 +345,8 @@ tbody td { font-weight: 500; } /* بيانات بخط bold خفيف */
   /* modal — slides up from bottom on mobile */
   .modal-overlay { padding: 0; align-items: flex-end; }
   .modal { max-width: 100%; border-radius: 14px 14px 0 0; }
+  /* مسافة تحت آخر زر حتى لا تغطيه أيقونة المساعد العائمة */
+  .modal-scroll { padding-bottom: 88px; }
 
   /* form-grid: force 1 column regardless of content */
   .form-grid { grid-template-columns: 1fr !important; padding: 12px; }
@@ -1085,3 +1089,62 @@ button.chain-chip:hover .l { color: var(--accent-d); }
 .tp-frame .mf-total td { background: transparent; border-top: 0; border-bottom: 1px solid var(--line-soft); font-size: 14px; }
 .tp-frame thead th { background: transparent; }
 .tp-frame tbody tr.mf-total:last-child td { border-bottom: 0; }
+
+/* ===== جرس الإشعارات وصفحتها ===== */
+.ntf { position: relative; display: flex; }
+.ntf-bell { position: relative; display: flex; background: rgba(255,255,255,.12); border: none; color: #fff; padding: 6px 9px; border-radius: 8px; }
+.ntf-count {
+  position: absolute; top: -6px; inset-inline-end: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center; background: var(--debit); color: #fff; font-size: 11px; font-weight: 800;
+}
+.ntf-panel {
+  position: absolute; top: calc(100% + 8px); inset-inline-end: 0; width: 380px; z-index: 60; display: flex; flex-direction: column;
+  max-height: min(560px, calc(100vh - 80px)); background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+  border-radius: 12px; box-shadow: 0 12px 32px rgba(28, 42, 51, .22); overflow: hidden;
+}
+header.appbar .userbox .ntf-panel b { color: var(--ink); }
+.ntf-head, .ntf-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; min-height: 52px; }
+.ntf-head { border-bottom: 1px solid var(--line); font-size: 15px; }
+.ntf-foot { border-top: 1px solid var(--line); }
+.ntf-list { overflow-y: auto; }
+.ntf-item { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line-soft); border-inline-start: 4px solid transparent; }
+.ntf-item[data-unread="true"] { background: var(--accent-soft); border-inline-start-color: var(--accent); }
+.ntf-main { flex: 1; min-width: 0; display: grid; gap: 2px; text-align: start; background: none; border: none; padding: 0; color: inherit; font-size: 13.5px; }
+.ntf-body { white-space: pre-line; overflow-wrap: anywhere; }
+.ntf-time { font-size: 12px; color: var(--ink-soft); }
+.ntf-item .btn { flex-shrink: 0; }
+.ntf-empty { margin: 0; padding: 28px 12px; text-align: center; color: var(--ink-soft); }
+@media (max-width: 640px) {
+  .ntf-panel { position: fixed; top: 52px; inset-inline: 8px; width: auto; max-height: calc(100dvh - 70px); }
+}
+
+/* خطوات تفعيل الإشعارات: في وسط الجزء الظاهر، فلا يغطيها شريط Safari السفلي */
+.push-help { position: fixed; top: 0; inset-inline: 0; height: 100vh; height: 100dvh; z-index: 90; background: rgba(28,42,51,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.push-help-box { background: var(--surface); color: var(--ink); border-radius: 14px; width: 100%; max-width: 420px; max-height: 100%; display: flex; flex-direction: column; gap: 12px; padding: 16px; font-size: 15px; }
+.push-help-box > b { font-size: 17px; }
+.push-help-box ol { margin: 0; padding-inline-start: 22px; display: grid; gap: 10px; overflow-y: auto; min-height: 0; }
+.push-help-box .btn { flex-shrink: 0; justify-content: center; }
+
+/* تقفيل الخزنة */
+.closing { max-width: 620px; display: grid; gap: 14px; margin-bottom: 20px; }
+.closing-card { padding: 16px; display: grid; gap: 14px; }
+.closing-card h3, .closing-card p { margin: 0; }
+.closing-last { color: var(--ink-soft); line-height: 1.8; }
+.closing-card .cre { color: var(--credit); }
+.closing-card .deb { color: var(--debit); }
+.closing-sum { margin: 0; display: grid; gap: 6px; }
+.closing-sum > div, .closing-system { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.closing-sum dd { margin: 0; font-weight: 600; white-space: nowrap; }
+.closing-system { border-top: 1px solid var(--line); padding-top: 12px; }
+.closing-system b { font-size: 22px; white-space: nowrap; }
+.closing-field { display: grid; gap: 6px; }
+.closing-field input { width: 100%; font-size: 18px; padding: 12px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); }
+.closing-diff { font-size: 18px; font-weight: 700; }
+.closing-go { justify-content: center; padding: 14px; font-size: 16px; }
+.closing-warn { display: grid; gap: 10px; padding: 12px; border-radius: 10px; background: #fdf3e1; border: 1px solid var(--gold); }
+.closing-warn .btn { justify-content: center; }
+.closing-moves summary { cursor: pointer; padding: 6px 0; }
+.closing-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.closing-list li { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--line); white-space: pre-line; overflow-wrap: anywhere; }
+.closing-list li:first-child { border-top: 0; }
+.closing-list small { color: var(--ink-soft); }

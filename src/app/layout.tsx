@@ -7,6 +7,8 @@ import { ToastProvider } from '@/lib/toast';
 export const metadata: Metadata = {
   title: 'دفاتر — حسابات وفواتير ومخازن',
   description: 'نظام محاسبة وفواتير ومخازن',
+  appleWebApp: { capable: true, title: 'دفاتر' },
+  icons: { icon: '/icon-192.png', apple: '/icon-192.png' },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

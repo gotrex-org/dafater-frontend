@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, ReactNode } fro
 import { setToken } from './api';
 import { authApi } from '@/modules/auth/api';
 import type { AuthUser } from './types';
+import { rememberTarget } from './push';
 
 const USER_KEY = 'dafater-user';
 const TOKEN_KEY = 'dafater-token';
@@ -46,6 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logoutRef = useRef<() => void>(() => {});
 
   useEffect(() => {
+    rememberTarget();
     // Load user from localStorage immediately (no flash on refresh)
     // فتح تاني يوم / بعد نوم اللابتوب: آخر حركة عدى عليها أكتر من مدة الخمول → خروج.
     if (localStorage.getItem(USER_KEY) && idleExpired()) {
@@ -158,6 +160,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!user) return false;
     // التصفية بالربط مش بالصلاحية: المالك، أو حساب مربوط باسم — حتى الأدمن غير المربوط لأ
     if (view === 'settlement') return !!user.isPrimary || !!user.settlementLinked;
+    // الإشعارات لمن حُددت له خزن يتابعها
+    if (view === 'notifications') return !!user.notifyTreasuryIds?.length;
+    // التقفيل لمن حُدد له فقط، حتى المالك لا يراه
+    if (view === 'closing') return !!user.closeTreasuryIds?.length;
     return user.admin || user.views.includes(view);
   };
 
