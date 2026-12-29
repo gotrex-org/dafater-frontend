@@ -17,6 +17,21 @@ export const VEHICLE_SOURCE_LABEL: Record<VehicleSource, string> = {
   CLIENT_OFFICE: 'مكتب شحن',
 };
 
+export type ShiftMode = 'AUTO' | 'MANUAL' | 'NONE';
+
+/** تحميل وشفتنة العربية من كشفها */
+export interface ManifestCosts {
+  loadingAmount?: number;
+  /** AUTO يتبع بند الشفتنة في الفاتورة · MANUAL عدد مكتوب · NONE بدون شفتنة */
+  shiftMode?: ShiftMode;
+  shiftCartons?: number;
+  shiftPrice?: number;
+  shiftLabor?: number;
+}
+
+/** شفتنة الفاتورة للعربية وآخر أسعار — GET /manifests/shift-preview */
+export interface ShiftPreview { qty: number; total: number; usedElsewhere: number; cartons: number; price: number; labor: number }
+
 export interface Manifest {
   id: string;
   no: string;
@@ -34,6 +49,11 @@ export interface Manifest {
   /** اسم مكتب الشحن — لما تكون العربية من عند العميل */
   shippingOffice?: string | null;
   note?: string | null;
+  loadingAmount?: number | null;
+  shiftMode?: ShiftMode | null;
+  shiftCartons?: number;
+  shiftPrice?: number | null;
+  shiftLabor?: number | null;
   items: ManifestItem[];
   /** رحلة السائق المربوطة — GET /manifests/:id بيرجّع بياناتها والناولون المتفق عليه */
   driverTrips?: {
@@ -49,7 +69,7 @@ export interface Manifest {
   deal?: { id: string; no: string; date: string } | null;
 }
 
-export interface CreateManifestDto {
+export interface CreateManifestDto extends ManifestCosts {
   no?: string;
   /** ربط العربية بفاتورة — بتخلّيها تظهر كتاب جوّه الفاتورة (ManifestTabs) */
   invoiceId?: string;
@@ -70,7 +90,7 @@ export interface CreateManifestDto {
   items: ManifestItem[];
 }
 
-export interface UpdateManifestDto {
+export interface UpdateManifestDto extends ManifestCosts {
   date?: string;
   clientName?: string;
   /** ربط بفاتورة — سلسلة فاضية معناها فك الربط */
@@ -143,7 +163,8 @@ export interface ShippingCellLine {
   driverName?: string;
   /** جمرك: مكتب التخليص */
   office?: { id: string; name: string } | null;
-  /** ناولون فاتورة البيع — يتعدّل من الفاتورة */
+  /** ناولون فاتورة البيع يتعدّل من الفاتورة، والتحميل والشفتنة (auto) من كشف العربية */
+  auto?: boolean;
   readOnly?: boolean;
 }
 export interface ShippingCell { total: number; lines: ShippingCellLine[] }
@@ -159,18 +180,33 @@ export interface ShippingGridRow {
 }
 export interface ShippingExpenseDto { shipKind: ShipKind; amount: number; date: string; treasuryId?: string; onAccount?: boolean; note?: string }
 
-/** حساب «مصروفات التحميل»: التحميل له والسداد عليه، والرصيد = المتبقي للسداد. */
+/** حساب «العمالة»: التحميل والشفتنة له والسداد عليه، والرصيد = المتبقي للسداد. */
 export interface LoadingRow {
   id: string; date: string; type: string; note: string | null;
-  kind: 'LOADING' | 'PAYMENT' | 'OTHER';
+  kind: 'LOADING' | 'SHIFTING' | 'PAYMENT' | 'OTHER';
+  /** مبني من كشف العربية — يتعدّل منه */
+  auto: boolean;
   credit: number; debit: number; balance: number;
   treasury: string | null;
-  manifest: { uid: string; no: string; vehicleNo: string | null; trailerNo: string | null; vehicleLabel: string | null; clientName: string; items: { name: string; qty: number }[] } | null;
+  manifest: { uid: string; no: string; vehicleNo: string | null; trailerNo: string | null; vehicleLabel: string | null; clientName: string; shiftCartons: number; items: { name: string; qty: number }[] } | null;
 }
 export interface LoadingStatement {
   account: { id: string; name: string };
   opening: number; loaded: number; paid: number; closing: number; balance: number;
   rows: LoadingRow[];
 }
-export interface LoadingDto { amount: number; date: string; note?: string }
+/** «رصيد الكراتين»: المسجّل يزيده وشفتنة العربيات تُخصم منه */
+export interface CartonsRow {
+  id: string; date: string; type: string; note: string | null;
+  kind: 'TOPUP' | 'SHIFTING' | 'OTHER';
+  added: number; used: number; balance: number;
+  treasury: string | null; payer: string | null;
+  manifest: { uid: string; no: string; vehicleNo: string | null; trailerNo: string | null; vehicleLabel: string | null; clientName: string; shiftCartons: number; shiftPrice: number | null } | null;
+}
+export interface CartonsStatement {
+  account: { id: string; name: string };
+  price: number; opening: number; added: number; used: number; closing: number; balance: number;
+  rows: CartonsRow[];
+}
+export interface CartonsTopupDto { amount: number; date: string; treasuryId?: string; partyId?: string; note?: string }
 export interface LoadingPaymentDto { amount: number; date: string; treasuryId: string; note?: string }

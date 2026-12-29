@@ -145,7 +145,7 @@ export function ShippingReportSection({ r }: { r: R }) {
                 {data.vehicleCosts.purchaseCharges.map((c) => <tr key={`p-${c.name}`}><td>{c.name} <span className="muted">(على فواتير الشراء)</span></td><td /><td className="num deb">{EGP(c.total)}</td></tr>)}
 
                 <tr><td colSpan={3} style={{ fontWeight: 800 }}>مصاريف المخزن</td></tr>
-                {data.warehouseExpenses.map((c) => <tr key={`w-${c.name}`}><td>{c.name}</td><td /><td className="num deb">{EGP(c.total)}</td></tr>)}
+                {data.warehouseExpenses.map((c) => <tr key={`w-${c.name}`}><td>{c.name}</td><td /><td className={c.total < 0 ? "num cre" : "num deb"}>{EGP(c.total)}</td></tr>)}
                 {!data.warehouseExpenses.length && <tr><td className="muted">لا توجد مصاريف مخزن في الفترة</td><td /><td /></tr>}
 
                 <tr className="mf-total">

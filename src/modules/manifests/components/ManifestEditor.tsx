@@ -12,7 +12,7 @@ import { useAllProducts } from '../../products/hooks';
 import { useAllParties } from '../../parties/hooks';
 import { useInvoices } from '../../invoices/hooks';
 import { useDeals } from '../../deals/hooks';
-import { useAddLoading, useCreateManifest, useUpdateManifest } from '../hooks';
+import { useCreateManifest, useUpdateManifest } from '../hooks';
 import { manifestsApi } from '../api';
 import { invoicesApi } from '../../invoices/api';
 import { dealsApi } from '../../deals/api';
@@ -20,6 +20,7 @@ import { DriverTripEditor } from '../../driver-trips/components/DriverTripEditor
 import { DriverCombo } from '../../drivers/components/DriverCombo';
 import { useAddClearanceExpense, useClearanceAgents } from '../../clearance/hooks';
 import { useAuth } from '@/lib/auth';
+import { ManifestCostsFields, useManifestCosts } from './ManifestCosts';
 import type { Manifest, ManifestItem } from '../dtos';
 import type { Party } from '../../parties/dtos';
 import type { DriverTrip } from '../../driver-trips/dtos';
@@ -38,9 +39,11 @@ interface Props {
   initial?: { clientName?: string; items?: ManifestItem[]; note?: string; invoiceId?: string; dealId?: string };
   /** when editing an existing manifest */
   manifest?: Manifest;
+  /** ربط من تاب «الفاتورة»: المحرر يفتح والمستند مختار وأصنافه نازلة، ولا يُحفظ شيء قبل «حفظ التعديلات» */
+  linkTo?: { id: string; type: 'invoice' | 'deal' };
 }
 
-export function ManifestEditor({ onClose, onCreated, initial, manifest }: Props) {
+export function ManifestEditor({ onClose, onCreated, initial, manifest, linkTo }: Props) {
   const isEdit = !!manifest;
   const createManifest = useCreateManifest();
   const updateManifest = useUpdateManifest();
@@ -107,10 +110,9 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest }: Props)
         : [blankItem()],
   );
   const [error, setError] = useState('');
+  const costs = useManifestCosts({ manifest, invoiceId, dealId, load: items.reduce((s, it) => s + (it.name.trim() ? Number(it.qty) || 0 : 0), 0) });
   const [saved, setSaved] = useState<Manifest | null>(null);
   const [makeDriverTrip, setMakeDriverTrip] = useState(false);
-  // بعد حفظ كشف جديد: رسالة «إضافة تحميل؟» قبل سؤال كشف السائقين.
-  const [loadingAsked, setLoadingAsked] = useState(false);
   // مصدر العربية: من عندنا (وساعتها السلسلة بتكمل — كشف سائق وتخليص وجمارك)
   // ولا مكتب شحن تابع للعميل (اسم المكتب بس).
   const [vehicleSource, setVehicleSource] = useState<VehicleSource>(manifest?.vehicleSource ?? 'OURS');
@@ -139,6 +141,7 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest }: Props)
   const sig = (list: ManifestItem[]) => JSON.stringify(list.filter((it) => it.name.trim() || it.qty).map((it) => [it.name.trim(), Number(it.qty) || 0]));
   const pickLink = async (value: string) => {
     setLink(value);
+    if (value) costs.followDoc();
     setDocItemsErr('');
     // أصناف المستند السابق ما اتعدّلتش؟ تتبدّل لوحدها (أو تتمسح لو مفيش مستند جديد).
     const untouched = autoItems.current !== null && sig(items) === autoItems.current;
@@ -152,7 +155,7 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest }: Props)
     try {
       const lines: { name: string; qty: number }[] = value.startsWith('inv:')
         ? (await invoicesApi.get(value.slice(4))).items
-            .filter((it) => it.product?.name)
+            .filter((it) => it.product?.name && !it.product.service)
             .map((it) => ({ name: it.product!.name, qty: Number(it.qty) || 0 }))
         : (await dealsApi.getById(value.slice(5))).items
             .filter((it) => it.product?.name && !it.product.service)
@@ -171,6 +174,15 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest }: Props)
     }
   };
 
+  // الفتح من تاب «الفاتورة» يمر بنفس اختيار الفاتورة من القائمة. الـ ref يمنع التكرار في StrictMode.
+  const linkedOnOpen = useRef(false);
+  useEffect(() => {
+    if (!linkTo || linkedOnOpen.current) return;
+    linkedOnOpen.current = true;
+    pickLink(`${linkTo.type === 'deal' ? 'deal' : 'inv'}:${linkTo.id}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const setItem = (i: number, patch: Partial<ManifestItem>) =>
     setItems((its) => its.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
 
@@ -188,7 +200,11 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest }: Props)
     if (goods.length === 0) return setError('أضف صنفًا واحدًا على الأقل');
     if (withCustoms && !customsAgent) return setError('اختر مكتب التخليص للجمرك');
 
+    const costsError = costs.validate();
+    if (costsError) return setError(costsError);
+
     const payload = {
+      ...costs.payload(),
       date,
       clientName: clientName.trim(),
       driverName: driverName.trim() || undefined,
@@ -237,10 +253,6 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest }: Props)
   const vehNumRef = useRef<HTMLInputElement>(null!);
   const trlNumRef = useRef<HTMLInputElement>(null!);
   const isPending = isEdit ? updateManifest.isPending : createManifest.isPending || addCustoms.isPending;
-
-  if (saved && !loadingAsked) {
-    return <LoadingPrompt manifest={saved} onDone={() => setLoadingAsked(true)} />;
-  }
 
   // كشف السائق للعربيات بتاعتنا بس — عربية مكتب العميل مالهاش رحلة عندنا.
   if (saved && makeDriverTrip && saved.vehicleSource === 'OURS') {
@@ -409,6 +421,7 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest }: Props)
           <Field label="رقم المقطورة (٣ حروف / أرقام)">
             <PlateInput letters={trlL} numbers={trlNumbers} onLettersChange={setTrlL} onNumbersChange={setTrlNumbers} numRef={trlNumRef} />
           </Field>
+          <ManifestCostsFields c={costs} />
           {!isEdit && isOurs && canCustoms && (
             <>
               <div className="form-sec">الجمرك والتخليص</div>
@@ -476,7 +489,7 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest }: Props)
 
         <div className="err-text" style={{ padding: '0 16px' }}>{error}</div>
         <div className="toolbar" style={{ padding: 16 }}>
-          <button className="btn btn-primary" onClick={save} disabled={isPending}>
+          <button className="btn btn-primary" onClick={save} disabled={isPending || loadingDocItems}>
             {isPending ? '...' : isEdit ? 'حفظ التعديلات' : 'حفظ الكشف'}
           </button>
           <button className="btn btn-ghost" onClick={handleClose}>إلغاء</button>
@@ -486,53 +499,3 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest }: Props)
   );
 }
 
-/**
- * رسالة «إضافة تحميل؟» بعد حفظ الكشف. نعم = مبلغ التحميل يترحّل رصيداً على حساب «مصروفات التحميل»
- * (تاب في صفحة الشحن)، ويدخل تكاليف العربية في عمود «تحميل».
- */
-function LoadingPrompt({ manifest, onDone }: { manifest: Manifest; onDone: () => void }) {
-  const add = useAddLoading();
-  const [yes, setYes] = useState(false);
-  const [amount, setAmount] = useState('');
-  const [note, setNote] = useState('');
-  const [err, setErr] = useState('');
-
-  const save = () => {
-    setErr('');
-    if (!(Number(amount) > 0)) return setErr('اكتب مبلغ التحميل');
-    add.mutate(
-      { id: manifest.id, dto: { amount: Number(amount), date: manifest.date.slice(0, 10), note: note.trim() || undefined } },
-      { onSuccess: onDone, onError: (e: any) => setErr(e?.message || 'تعذر حفظ التحميل') },
-    );
-  };
-
-  return (
-    <>
-      <PageTitle title={`تم حفظ الكشف رقم ${manifest.no} ✅`} />
-      <div className="card" style={{ padding: 22 }}>
-        <p style={{ fontSize: 16, fontWeight: 700, marginTop: 0 }}>إضافة تحميل؟</p>
-        <p className="muted" style={{ marginTop: -6 }}>المبلغ يترحّل رصيداً على حساب «مصروفات التحميل» في صفحة الشحن، ويدخل تكاليف العربية.</p>
-        {!yes ? (
-          <div className="toolbar" style={{ marginBottom: 0 }}>
-            <button className="btn btn-primary" onClick={() => setYes(true)}>نعم</button>
-            <button className="btn btn-ghost" onClick={onDone}>لا</button>
-          </div>
-        ) : (
-          <>
-            <div className="form-grid">
-              <Field label="مبلغ التحميل">
-                <MoneyInput value={amount} onChange={setAmount} placeholder="0.00" autoFocus />
-              </Field>
-              <Field label="البيان (اختياري)"><input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
-            </div>
-            {err && <div className="deb" style={{ fontSize: 13, fontWeight: 600, marginTop: 6 }}>{err}</div>}
-            <div className="toolbar" style={{ marginBottom: 0, marginTop: 10 }}>
-              <button className="btn btn-primary" onClick={save} disabled={add.isPending}>{add.isPending ? '…' : 'حفظ التحميل'}</button>
-              <button className="btn btn-ghost" onClick={onDone} disabled={add.isPending}>إلغاء</button>
-            </div>
-          </>
-        )}
-      </div>
-    </>
-  );
-}

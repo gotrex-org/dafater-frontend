@@ -264,7 +264,10 @@ export function EntryForm() {
   const [categoryId, setCategoryId] = useState('');
   // العربية المربوطة بالمصروف (اختياري) — للبنود المعلَّمة «يُربط بعربية» زي التحميل والشفتنة
   const [manifestId, setManifestId] = useState('');
-  const vehicleCategory = !!(cats?.data ?? []).find((c) => c.id === categoryId)?.vehicleLink;
+  const pickedCategory = (cats?.data ?? []).find((c) => c.id === categoryId);
+  // بند شفتنة/كراتين يزيد «رصيد الكراتين» بدل ما يتسجّل مصروفاً على عربية (نفس isCartonName في الـ API)
+  const cartonCategory = /شفتن[ةه]|كراتين/.test(pickedCategory?.name ?? '');
+  const vehicleCategory = !!pickedCategory?.vehicleLink && !cartonCategory;
   // بند «ناولون داخلي»: يمكن تحميله على صنف من فاتورة شراء (اختياري).
   const categoryName = normalizeAr((cats?.data ?? []).find((c) => c.id === categoryId)?.name ?? '');
   const freightCategory = ['ناولون داخلي', 'نولون داخلي'].some((n) => categoryName.includes(normalizeAr(n)));
@@ -521,7 +524,8 @@ export function EntryForm() {
                       <option value="warehouse">مصاريف مخزن</option>
                       <option value="external">مصاريف خارجية</option>
                       <option value="shipping">شحن (مصاريف عربية)</option>
-                      <option value="loading">مصروفات التحميل (سداد الرصيد)</option>
+                      <option value="loading">العمالة (سداد الرصيد)</option>
+                      <option value="cartons">رصيد الكراتين (الشفتنة)</option>
                       <option value="goods">بضاعة</option>
                       <option value="custody">عهدة</option>
                       <option value="account">تسوية حساب</option>
@@ -617,7 +621,13 @@ export function EntryForm() {
 
                   {cashTarget === 'loading' && (
                     <div className="muted" style={{ fontSize: 12.5, gridColumn: '1 / -1' }}>
-                      الصرف يقلّل رصيد «مصروفات التحميل» (صفحة الشحن ← مصروفات التحميل)، والتوريد يزيده. التحميل نفسه محسوب على العربية، فالسداد لا يُحسب مصروفاً مرة ثانية.
+                      الصرف يقلّل رصيد «العمالة» (صفحة الشحن ← العمالة)، والتوريد يزيده. التحميل والشفتنة محسوبان على العربية، فالسداد لا يُحسب مصروفاً مرة ثانية.
+                    </div>
+                  )}
+
+                  {(cashTarget === 'cartons' || ((cashTarget === 'warehouse' || cashTarget === 'external') && cartonCategory)) && (
+                    <div className="muted" style={{ fontSize: 12.5, gridColumn: '1 / -1' }}>
+                      الصرف يزيد رصيد الكراتين (صفحة الشحن ← الكراتين)، والتوريد ينقصه. التكلفة تُحسب على العربية عند تسجيل الشفتنة في كشفها.
                     </div>
                   )}
 
@@ -626,7 +636,6 @@ export function EntryForm() {
                       <Field label="نوع المصروف">
                         <select value={shipKind} onChange={(e) => setShipKind(e.target.value as typeof shipKind)}>
                           <option value="LOADING">تحميل</option>
-                          <option value="SHIFTING">شفتنة</option>
                           <option value="EVICTION">تطريد</option>
                           <option value="OTHER">مصاريف</option>
                         </select>

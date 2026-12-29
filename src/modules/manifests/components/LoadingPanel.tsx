@@ -8,8 +8,8 @@ import { useLoadingStatement, usePayLoading, useRemoveLoadingPayment, useRemoveS
 import type { LoadingRow } from '../dtos';
 
 /**
- * تاب «مصروفات التحميل» بنفس شكل حساب المقاول في النوالين الداخلية: الرصيد (له أو عليه) فوق،
- * وتحته العربيات المترحّلة من كشوفات العربيات («إضافة تحميل؟» ← نعم) والسداد من الخزنة.
+ * تاب «العمالة» بنفس شكل حساب المقاول في النوالين الداخلية: الرصيد (له أو عليه) فوق،
+ * وتحته تحميل وشفتنة العربيات من كشوفاتها، والسداد من الخزنة.
  */
 const inputStyle = { padding: '8px 10px', border: '1.5px solid var(--line)', borderRadius: 10, fontSize: 13 } as const;
 const plate = (m: NonNullable<LoadingRow['manifest']>) =>
@@ -78,22 +78,22 @@ export function LoadingPanel({ editable }: { editable: boolean }) {
 
       {!data.rows.length ? (
         <div className="card" style={{ padding: 16 }}>
-          <span className="muted">{from || to ? 'لا توجد حركات في هذه الفترة' : 'لا توجد عربيات عليها تحميل حتى الآن'}</span>
+          <span className="muted">{from || to ? 'لا توجد حركات في هذه الفترة' : 'لا توجد عمالة على عربيات حتى الآن'}</span>
         </div>
       ) : (
         <div className="card tbl-wrap">
           <table>
             <thead>
               <tr>
-                <th>التاريخ</th><th>العربية / البيان</th><th className="num">الحمولة (كرتونة)</th>
-                <th className="num">له (تحميل)</th><th className="num">عليه (سداد)</th><th className="num">الرصيد</th>
+                <th>التاريخ</th><th>العربية / البيان</th><th>النوع</th><th className="num">الكراتين</th>
+                <th className="num">له</th><th className="num">عليه (سداد)</th><th className="num">الرصيد</th>
                 <th className="no-print"></th>
               </tr>
             </thead>
             <tbody>
               {data.rows.map((r) => {
                 const m = r.manifest;
-                const cartons = m ? m.items.reduce((s, it) => s + (it.qty || 0), 0) : 0;
+                const cartons = !m ? 0 : r.kind === 'SHIFTING' ? m.shiftCartons : m.items.reduce((s, it) => s + (it.qty || 0), 0);
                 return (
                   <tr key={r.id}>
                     <td className="muted">{fmtDate(r.date)}</td>
@@ -102,7 +102,7 @@ export function LoadingPanel({ editable }: { editable: boolean }) {
                         <>
                           <b>{plate(m)}</b>
                           <div className="muted" style={{ fontSize: 11.5 }}>كشف <span className="num">{m.no}</span> · {m.clientName}</div>
-                          {m.items.map((it, i) => (
+                          {r.kind === 'LOADING' && m.items.map((it, i) => (
                             <div key={i} className="muted" style={{ fontSize: 11.5 }}>{it.name} · <span className="num">{QTY(it.qty)}</span> كرتونة</div>
                           ))}
                         </>
@@ -110,12 +110,13 @@ export function LoadingPanel({ editable }: { editable: boolean }) {
                         : r.kind === 'LOADING' ? <span>تحميل (كشف محذوف)</span> : <span>{r.type}</span>}
                       {r.note && <div className="muted" style={{ fontSize: 11.5 }}>{r.note}</div>}
                     </td>
+                    <td>{r.kind === 'LOADING' ? 'تحميل' : r.kind === 'SHIFTING' ? 'شفتنة' : r.kind === 'PAYMENT' ? 'سداد' : '—'}</td>
                     <td className="num">{m ? QTY(cartons) : '—'}</td>
                     <td className="num cre">{r.credit ? EGP(r.credit) : '—'}</td>
                     <td className="num deb">{r.debit ? EGP(r.debit) : '—'}</td>
                     <td className="num"><DueText due={r.balance} size={13} /></td>
                     <td className="no-print">
-                      {editable && r.kind !== 'OTHER' && <button className="btn btn-ghost btn-sm" onClick={() => removeRow(r)}>حذف</button>}
+                      {editable && r.kind !== 'OTHER' && !r.auto && <button className="btn btn-ghost btn-sm" onClick={() => removeRow(r)}>حذف</button>}
                     </td>
                   </tr>
                 );

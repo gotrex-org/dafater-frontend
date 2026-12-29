@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ListParams } from '@/lib/list-params';
 import { manifestsApi } from './api';
-import type { CreateManifestDto, LoadingDto, LoadingPaymentDto, ShippingExpenseDto, UpdateManifestDto } from './dtos';
+import type { CartonsTopupDto, CreateManifestDto, LoadingPaymentDto, ShippingExpenseDto, UpdateManifestDto } from './dtos';
 
 export const manifestKeys = {
   all: ['manifests'] as const,
@@ -56,7 +56,7 @@ export function useDeleteManifest() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => manifestsApi.remove(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: manifestKeys.all }),
+    onSuccess: () => invalidateLinked(qc),
   });
 }
 
@@ -103,17 +103,37 @@ export function useRemoveShippingExpense() {
   });
 }
 
-/** تاب «مصروفات التحميل» في صفحة الشحن. */
+/** تاب «العمالة» في صفحة الشحن. */
 export function useLoadingStatement(from?: string, to?: string) {
   return useQuery({ queryKey: ['manifests', 'loading', from ?? '', to ?? ''], queryFn: () => manifestsApi.loading(from, to) });
 }
 
-/** «إضافة تحميل» بعد حفظ الكشف: يترحّل على حساب «مصروفات التحميل». */
-export function useAddLoading() {
+/** شفتنة الفاتورة المتوقعة للعربية — بيتحسب في الـ API بنفس قاعدة الحفظ. */
+export function useShiftPreview(q: { invoiceId?: string; dealId?: string; manifestId?: string; load: number }) {
+  return useQuery({
+    queryKey: ['manifests', 'shift-preview', q.invoiceId ?? '', q.dealId ?? '', q.manifestId ?? '', q.load],
+    queryFn: () => manifestsApi.shiftPreview(q),
+  });
+}
+
+/** تاب «الكراتين» في صفحة الشحن. */
+export function useCartonsStatement(from?: string, to?: string) {
+  return useQuery({ queryKey: ['manifests', 'cartons', from ?? '', to ?? ''], queryFn: () => manifestsApi.cartons(from, to) });
+}
+
+export function useTopupCartons() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, dto }: { id: string; dto: LoadingDto }) => manifestsApi.addLoading(id, dto),
-    onSuccess: () => invalidateLinked(qc),
+    mutationFn: (dto: CartonsTopupDto) => manifestsApi.topupCartons(dto),
+    onSuccess: () => { invalidateLinked(qc); qc.invalidateQueries({ queryKey: ['treasury'] }); },
+  });
+}
+
+export function useRemoveCartonsTopup() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (txId: string) => manifestsApi.removeCartonsTopup(txId),
+    onSuccess: () => { invalidateLinked(qc); qc.invalidateQueries({ queryKey: ['treasury'] }); },
   });
 }
 

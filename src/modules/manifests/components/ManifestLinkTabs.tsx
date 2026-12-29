@@ -16,6 +16,7 @@ import { useDriverTrips, useUpdateDriverTrip } from '../../driver-trips/hooks';
 import { useDeleteClearanceMovement, useUpdateClearanceMovement } from '../../clearance/hooks';
 import { useUpdateManifest, useVehicleShipping } from '../hooks';
 import { CustomsForm } from './ShippingCosts';
+import { ManifestEditor } from './ManifestEditor';
 import type { Manifest } from '../dtos';
 
 /**
@@ -140,6 +141,11 @@ export function InvoiceTab({ m, onBack }: { m: Manifest; onBack: () => void }) {
   const [err, setErr] = useState('');
   // معاينة فاتورة من القائمة قبل ربطها
   const [preview, setPreview] = useState<{ id: string; type: 'invoice' | 'deal'; label: string } | null>(null);
+  // الربط يفتح تعديل الكشف وأصناف المستند نازلة فيه، فتُراجع وتُعدّل قبل الحفظ
+  const [linking, setLinking] = useState<{ id: string; type: 'invoice' | 'deal' } | null>(null);
+  if (linking) {
+    return <ManifestEditor manifest={m} linkTo={linking} onClose={() => setLinking(null)} onCreated={onBack} />;
+  }
 
   if (m.invoice || m.deal) {
     const label = m.invoice ? `الفاتورة ${m.invoice.no}` : `البيع الخارجي ${m.deal!.no}`;
@@ -173,17 +179,7 @@ export function InvoiceTab({ m, onBack }: { m: Manifest; onBack: () => void }) {
   const invoices = (invoicesPage?.data ?? []).filter((i) => i.party?.name === client);
   const deals = (dealsPage?.data ?? []).filter((d) => d.client?.name === client);
 
-  const link = (id: string, type: 'invoice' | 'deal') => {
-    setErr('');
-    updateManifest.mutate(
-      { id: m.id, dto: type === 'deal' ? { dealId: id, invoiceId: '' } : { invoiceId: id, dealId: '' } },
-      {
-        // رحلة السائق بتتربط بنفس المستند من الـ API
-        onSuccess: () => setPreview(null),
-        onError: (e: any) => setErr(e?.message || 'تعذر الربط'),
-      },
-    );
-  };
+  const link = (id: string, type: 'invoice' | 'deal') => setLinking({ id, type });
   const canLink = can('manifests.edit');
 
   if (preview) {
@@ -212,7 +208,7 @@ export function InvoiceTab({ m, onBack }: { m: Manifest; onBack: () => void }) {
       <div>
         <b style={{ fontSize: 15 }}>لا توجد فاتورة مربوطة بهذه العربية</b>
         <div className="muted" style={{ fontSize: 13 }}>
-          اختر فاتورة أو عملية بيع خارجي للعميل {client || '—'}. اضغط على الفاتورة لعرضها قبل الربط. الربط يظهر في الفاتورة وفي رحلة السائق.
+          اختر فاتورة أو عملية بيع خارجي للعميل {client || '—'}. اضغط على الفاتورة لعرضها قبل الربط. عند الربط تنزل أصنافها في الكشف، ويمكن تعديلها قبل الحفظ. الربط يظهر في الفاتورة وفي رحلة السائق.
         </div>
       </div>
       {li || ld ? <Spinner /> : invoices.length + deals.length === 0 ? (

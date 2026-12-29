@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { normalizeAr } from '@/lib/arabicSearch';
 import { Field, MoneyInput, PageTitle, SegmentedControl, Spinner } from '@/components/common';
 import { LoadingPanel } from './LoadingPanel';
+import { CartonsPanel } from './CartonsPanel';
 import { useAllTreasury } from '../../treasury/hooks';
 import { useAddClearanceExpense, useClearanceAgents, useDeleteClearanceMovement } from '../../clearance/hooks';
 import { useCreateDriverTrip, useUpdateDriverTrip } from '../../driver-trips/hooks';
@@ -15,7 +16,8 @@ import type { ShipKind, ShippingCell, ShippingGridRow } from '../dtos';
 /**
  * صفحة «الشحن»: جدول العربيات، ولكل عربية أعمدة التكاليف. كل خانة تتسجّل في مكانها:
  *   ناولون ← رحلة في كشف السائقين · جمرك ← حساب مكتب التخليص
- *   تحميل/شفتنة/تطريد/مصاريف ← «مصروف شحن» من خزنة (نفس صرف النقدية ← شحن)
+ *   تحميل/تطريد/مصاريف ← «مصروف شحن» من خزنة (نفس صرف النقدية ← شحن)
+ *   شفتنة ← من كشف العربية فقط (رصيد الكراتين والعمالة)
  * الإيراد والربح مش ظاهرين هنا (قرار المالك) — ربح العربية في كشفها وفي التقارير.
  */
 type Col = 'freight' | 'customs' | 'loading' | 'shifting' | 'eviction' | 'other';
@@ -30,8 +32,8 @@ const COLS: { key: Col; label: string; kind?: ShipKind }[] = [
 const WHERE: Record<Col, string> = {
   freight: 'يُسجَّل رحلةً في كشف السائقين',
   customs: 'يترحّل على حساب مكتب التخليص',
-  loading: 'يخرج من الخزنة، أو يترحّل على حساب مصروفات التحميل',
-  shifting: 'يخرج من الخزنة كمصروف شحن',
+  loading: 'يخرج من الخزنة، أو يترحّل على حساب العمالة. تحميل الكشف يُعدَّل من كشف العربية',
+  shifting: 'من كشف العربية: الكراتين من رصيد الكراتين، والعمالة على حساب العمالة',
   eviction: 'يخرج من الخزنة كمصروف شحن',
   other: 'يخرج من الخزنة كمصروف شحن',
 };
@@ -46,7 +48,7 @@ export function ShippingView() {
   const [to, setTo] = useState(todayISO());
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState<{ row: string; col: Col } | null>(null);
-  const [tab, setTab] = useState<'vehicles' | 'loading'>('loading');
+  const [tab, setTab] = useState<'vehicles' | 'loading' | 'cartons'>('loading');
   const { data, isLoading } = useShippingGrid(from, to);
   const editable = can('shipping');
 
@@ -71,11 +73,11 @@ export function ShippingView() {
     <div>
       <PageTitle
         title="الشحن"
-        subtitle={tab === 'loading' ? 'رصيد التحميل على الحساب وسداده' : 'تكاليف كل عربية. اضغط على أي خانة لإضافة مبلغ أو حذفه'}
+        subtitle={tab === 'loading' ? 'رصيد العمالة من التحميل والشفتنة وسداده' : tab === 'cartons' ? 'رصيد كراتين الشفتنة وما خرج منه مع العربيات' : 'تكاليف كل عربية. اضغط على أي خانة لإضافة مبلغ أو حذفه'}
       />
       <div style={{ display: 'flex', marginBottom: 12 }}>
         <SegmentedControl
-          options={[{ value: 'loading', label: 'مصروفات التحميل' }, { value: 'vehicles', label: 'العربيات' }]}
+          options={[{ value: 'loading', label: 'العمالة' }, { value: 'cartons', label: 'الكراتين (الشفتنة)' }, { value: 'vehicles', label: 'العربيات' }]}
           value={tab}
           onChange={(v) => { setTab(v); setOpen(null); }}
         />
@@ -90,7 +92,7 @@ export function ShippingView() {
       </div>
       )}
 
-      {tab === 'loading' ? <LoadingPanel editable={editable} /> : isLoading ? <Spinner /> : !rows.length ? (
+      {tab === 'loading' ? <LoadingPanel editable={editable} /> : tab === 'cartons' ? <CartonsPanel editable={editable} /> : isLoading ? <Spinner /> : !rows.length ? (
         <div className="empty">لا توجد عربيات في هذه الفترة</div>
       ) : (
         <div className="tbl-wrap">
@@ -326,7 +328,7 @@ function ExpenseEditor({ row, cell, kind, editable }: { row: ShippingGridRow; ce
   const [note, setNote] = useState('');
   const [err, setErr] = useState('');
   const egp = (treasury?.data ?? []).filter((t) => t.currency === 'EGP');
-  // التحميل ممكن يترحّل على حساب «مصروفات التحميل» بدل الخزنة، ويتسدّد بعدين.
+  // التحميل ممكن يترحّل على حساب «العمالة» بدل الخزنة، ويتسدّد بعدين.
   const onAccount = kind === 'LOADING' && treasuryId === ON_ACCOUNT;
 
   const save = () => {
@@ -343,17 +345,18 @@ function ExpenseEditor({ row, cell, kind, editable }: { row: ShippingGridRow; ce
     <>
       <LinesTable
         lines={cell.lines}
-        who={(l) => (l.readOnly ? `${l.category} (من الفاتورة)` : l.treasury ?? '')}
+        who={(l) => (l.auto ? `${l.treasury ?? ''} (من كشف العربية)` : l.readOnly ? `${l.category} (من الفاتورة)` : l.treasury ?? '')}
         onDelete={editable ? (id) => del.mutate(id, { onError: (e: any) => setErr(e?.message || 'تعذر الحذف') }) : undefined}
         deleting={del.isPending ? (del.variables as string) : null}
       />
-      {editable && (
+      {kind === 'SHIFTING' && <div className="muted" style={{ fontSize: 13 }}>الشفتنة تُسجَّل وتُعدَّل من كشف العربية.</div>}
+      {editable && kind !== 'SHIFTING' && (
         <div className="form-grid">
           <Field label="المبلغ"><MoneyInput value={amount} onChange={setAmount} placeholder="0.00" /></Field>
           <Field label="الخزنة">
             <select value={treasuryId} onChange={(e) => setTreasuryId(e.target.value)} style={selectStyle}>
               <option value="">اختر الخزنة</option>
-              {kind === 'LOADING' && <option value={ON_ACCOUNT}>على حساب مصروفات التحميل (يُسدَّد لاحقاً)</option>}
+              {kind === 'LOADING' && <option value={ON_ACCOUNT}>على حساب العمالة (يُسدَّد لاحقاً)</option>}
               {egp.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
           </Field>

@@ -1,5 +1,5 @@
 /** CLEARANCE = مخلّص جمركي — طرف بحساب جاري زي المورد */
-export type PartyRole = 'CLIENT' | 'SUPPLIER' | 'AGENT' | 'PERSON' | 'CLEARANCE' | 'PARTNER' | 'CONTRACTOR' | 'LOADING';
+export type PartyRole = 'CLIENT' | 'SUPPLIER' | 'AGENT' | 'PERSON' | 'CLEARANCE' | 'PARTNER' | 'CONTRACTOR' | 'LOADING' | 'CARTONS';
 export type PartyType = 'INVOICE' | 'LEDGER';
 
 export interface LinkedPartyRef {
