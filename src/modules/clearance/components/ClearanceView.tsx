@@ -1,9 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { EGP, fmtDate, todayISO } from '@/lib/format';
+import { normalizeAr } from '@/lib/arabicSearch';
 import { useAuth } from '@/lib/auth';
-import { PageTitle, Field, Combobox, MoneyInput, Spinner, withCurrent } from '@/components/common';
+import { PageTitle, Field, Combobox, MoneyInput, Spinner, CollapsibleSection, SearchInput, withCurrent } from '@/components/common';
 import { useManifests } from '../../manifests/hooks';
 import { useAllTreasury } from '../../treasury/hooks';
 import { useAllExpenseCategories } from '../../expense-categories/hooks';
@@ -13,7 +15,7 @@ import {
   useClearanceStatement, useCreateClearanceAgent, useDeleteClearanceAgent, useDeleteClearanceMovement,
   usePayClearanceAgent, useUpdateClearanceAgent, useUpdateClearanceMovement,
 } from '../hooks';
-import type { ClearanceAgent, ClearanceMovement } from '../dtos';
+import type { ClearanceAgent, ClearanceAgentSummary, ClearanceMovement } from '../dtos';
 
 const monthStart = () => {
   const d = new Date();
@@ -65,6 +67,7 @@ export function ClearanceView() {
   const archive = useArchiveClearanceAgent();
   const delAgent = useDeleteClearanceAgent();
   const [officeErr, setOfficeErr] = useState('');
+  const [editOffice, setEditOffice] = useState<ClearanceAgentSummary | null>(null);
 
   const activeAgents = agents ?? [];
   const noAgents = activeAgents.length === 0;
@@ -81,7 +84,7 @@ export function ClearanceView() {
     <>
       <PageTitle
         title="مكاتب التخليص"
-        subtitle="تخليص العربيات على حساب المكتب، والدفعات للمكاتب، وكشف حساب كل مكتب. التعديل من جوّه كشف حساب المكتب."
+        subtitle="تخليص العربيات على حساب المكتب، والدفعات للمكاتب، وكشف حساب كل مكتب. اضغط على المكتب لعرض كشف حسابه."
       />
 
       <div className="toolbar" style={{ flexWrap: 'wrap' }}>
@@ -126,52 +129,52 @@ export function ClearanceView() {
           <table>
             <thead>
               <tr>
-                <th>المكتب</th><th>التليفون</th><th>ملاحظات</th>
-                <th className="num">تخليص (الفترة)</th><th className="num">دفعات (الفترة)</th>
-                <th className="num">المستحق للمكتب</th><th></th>
+                <th>المكتب</th>
+                <th className="num">المستحق للمكتب</th><th style={{ width: 48 }}></th>
               </tr>
             </thead>
             <tbody>
               {data.agents.map((a) => (
-                <tr key={a.id} style={{ opacity: a.hidden ? 0.6 : 1 }}>
-                  <td>
-                    <b style={{ cursor: 'pointer' }} onClick={() => setStatementId(a.id)}>{a.name}</b>
+                <tr
+                  key={a.id} tabIndex={0} title="عرض كشف الحساب"
+                  style={{ cursor: 'pointer' }}
+                  onClick={() => setStatementId(a.id)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) setStatementId(a.id); }}
+                >
+                  <td style={{ opacity: a.hidden ? 0.6 : 1 }}>
+                    <b>{a.name}</b>
                     {a.hidden && <span className="pill" style={{ marginInlineStart: 6, fontSize: 11 }}>مؤرشف</span>}
                     {a.supplier && <div className="muted" style={{ fontSize: 11.5 }}>يُرحَّل على حساب المورد {a.supplier.name}</div>}
                   </td>
-                  <td className="muted">{a.phone || '—'}</td>
-                  <td className="muted" style={{ maxWidth: 220 }}>{a.note || ''}</td>
-                  <td className="num">{EGP(a.expenses)}</td>
-                  <td className="num">{EGP(a.paid)}</td>
                   <td className="num" style={{ fontWeight: 800, color: a.due > 0 ? 'var(--debit)' : undefined }}>
                     {EGP(Math.abs(a.due))} {a.due < 0 ? '(مدفوع زيادة)' : ''}
                   </td>
-                  <td style={{ whiteSpace: 'nowrap' }}>
-                    <button className="btn btn-ghost btn-sm" onClick={() => setStatementId(a.id)}>كشف حساب</button>
+                  <td style={{ textAlign: 'end' }} onClick={(e) => e.stopPropagation()}>
                     {can('clearance.offices') && (
-                      <>
-                        {a.hidden && (
-                          <button
-                            className="btn btn-ghost btn-sm" disabled={archive.isPending}
-                            onClick={() => { setOfficeErr(''); archive.mutate({ id: a.id, archived: false }, { onError: (e: any) => setOfficeErr(e.message) }); }}
-                          >استعادة</button>
-                        )}
-                        <button
-                          className="btn btn-ghost btn-sm" style={{ color: 'var(--debit)' }}
-                          disabled={delAgent.isPending}
-                          onClick={() => {
-                            setOfficeErr('');
-                            if (!window.confirm(`حذف المكتب ${a.name} نهائياً؟ الحذف متاح فقط للمكتب الذي ليس عليه حركات.`)) return;
-                            delAgent.mutate(a.id, { onError: (e: any) => setOfficeErr(e.message) });
-                          }}
-                        >حذف</button>
-                      </>
+                      <RowMenu
+                        label={`خيارات ${a.name}`}
+                        items={[
+                          { label: 'تعديل', onClick: () => setEditOffice(a) },
+                          ...(a.hidden ? [{
+                            label: 'استعادة',
+                            onClick: () => { setOfficeErr(''); archive.mutate({ id: a.id, archived: false }, { onError: (e: any) => setOfficeErr(e.message) }); },
+                          }] : []),
+                          {
+                            label: 'حذف', danger: true,
+                            onClick: () => {
+                              setOfficeErr('');
+                              if (!window.confirm(`حذف المكتب ${a.name} نهائياً؟ الحذف متاح فقط للمكتب الذي ليس عليه حركات.`)) return;
+                              delAgent.mutate(a.id, { onError: (e: any) => setOfficeErr(e.message) });
+                            },
+                          },
+                        ]}
+                      />
                     )}
                   </td>
                 </tr>
               ))}
               <tr className="mf-total">
-                <td colSpan={5}><b>إجمالي المستحق لمكاتب التخليص</b></td>
+                <td><b>الإجمالي</b></td>
                 <td className="num"><b>{EGP(totalDue)}</b></td>
                 <td />
               </tr>
@@ -181,13 +184,97 @@ export function ClearanceView() {
       )}
 
       {/* ── الحركات ── */}
-      <h3 style={{ margin: '16px 0 8px', fontSize: 15 }}>حركات التخليص في الفترة</h3>
-      <div className="card tbl-wrap">
-        {isLoading ? <Spinner /> : (
-          <MovementsTable rows={movements} showOffice />
-        )}
-      </div>
+      <CollapsibleSection title="حركات التخليص في الفترة" defaultOpen={false}>
+        {isLoading ? <Spinner /> : <SearchableMovements rows={movements} />}
+      </CollapsibleSection>
 
+      {editOffice && (
+        <Modal title={`تعديل المكتب: ${editOffice.name}`} onClose={() => setEditOffice(null)}>
+          <OfficeForm agent={editOffice} onDone={() => setEditOffice(null)} bare />
+        </Modal>
+      )}
+    </>
+  );
+}
+
+/* ── قائمة الثلاث نقاط: خارج الجدول، حتى لا يقصّها إطاره ─────────────── */
+function RowMenu({ label, items }: { label: string; items: { label: string; onClick: () => void; danger?: boolean }[] }) {
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const WIDTH = 130;
+
+  useEffect(() => {
+    if (!pos) return;
+    const close = () => setPos(null);
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    window.addEventListener('resize', close);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('resize', close);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [pos]);
+
+  const open = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const height = items.length * 40 + 8;
+    setPos({
+      top: r.bottom + height > window.innerHeight ? r.top - height - 4 : r.bottom + 4,
+      left: Math.max(8, Math.min(r.left, window.innerWidth - WIDTH - 8)),
+    });
+  };
+
+  return (
+    <>
+      <button
+        type="button" className="btn btn-ghost btn-sm" aria-label={label} aria-haspopup="menu" aria-expanded={!!pos}
+        style={{ fontSize: 17, fontWeight: 800, lineHeight: 1 }} onClick={open}
+      >⋮</button>
+      {pos && createPortal(
+        <div
+          style={{ position: 'fixed', inset: 0, zIndex: 1000 }}
+          onClick={() => setPos(null)} onWheel={() => setPos(null)} onTouchMove={() => setPos(null)}
+        >
+          <div role="menu" className="card" style={{ position: 'fixed', ...pos, width: WIDTH, margin: 0, padding: 4, boxShadow: '0 8px 24px rgba(0,0,0,.18)' }}>
+            {items.map((i) => (
+              <button
+                key={i.label} type="button" role="menuitem" onClick={i.onClick}
+                style={{
+                  display: 'block', width: '100%', height: 40, padding: '0 12px', border: 0, background: 'none', cursor: 'pointer',
+                  font: 'inherit', fontWeight: 700, textAlign: 'start', color: i.danger ? 'var(--debit)' : 'inherit',
+                }}
+              >{i.label}</button>
+            ))}
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}
+
+/** كل ما يُبحث فيه من الحركة: ما يظهر في السطر، واسم عميل العربية */
+const searchText = (m: ClearanceMovement) => {
+  const k = kindOf(m);
+  return normalizeAr([
+    fmtDate(m.date).replace(/\u200f/g, ''), k === 'cashPay' ? 'دفعة ضمن تخليص نقدي' : k && KIND_LABEL[k], m.type, m.note, m.category?.name,
+    m.manifest && `${vehicleOf(m.manifest)} ${m.manifest.vehicleLabel ?? ''} كشف ${m.manifest.no} ${m.manifest.clientName}`,
+    m.clearanceAgent?.name, m.party?.name, m.treasury?.name,
+    ...[m.credit, m.debit].filter(Boolean).flatMap((n) => [String(n), EGP(n)]),
+  ].filter(Boolean).join(' '));
+};
+
+function SearchableMovements({ rows }: { rows: ClearanceMovement[] }) {
+  const [search, setSearch] = useState('');
+  const words = normalizeAr(search).split(/\s+/).filter(Boolean);
+  const shown = words.length ? rows.filter((m) => { const t = searchText(m); return words.every((w) => t.includes(w)); }) : rows;
+  return (
+    <>
+      <div className="toolbar" style={{ marginBottom: 8 }}>
+        <SearchInput value={search} onChange={setSearch} placeholder="بحث برقم العربية أو المكتب أو البيان أو المبلغ…" />
+      </div>
+      <div className="card tbl-wrap">
+        <MovementsTable rows={shown} showOffice emptyText={words.length ? 'لا توجد نتائج مطابقة للبحث' : undefined} />
+      </div>
     </>
   );
 }
@@ -196,10 +283,11 @@ const siblingOf = (m: ClearanceMovement, rows: ClearanceMovement[]) =>
   m.groupId ? rows.find((r) => r.groupId === m.groupId && r.id !== m.id) : undefined;
 
 /* ── جدول الحركات (مشترك بين الشاشة الرئيسية وكشف الحساب) ───────────────── */
-function MovementsTable({ rows, showOffice, withBalance, onEdit }: {
+function MovementsTable({ rows, showOffice, withBalance, onEdit, emptyText = 'لا توجد حركات في هذه الفترة' }: {
   rows: ClearanceMovement[];
   showOffice?: boolean;
   withBalance?: boolean;
+  emptyText?: string;
   /** التعديل من جوّه كشف حساب المكتب بس */
   onEdit?: (m: ClearanceMovement) => void;
 }) {
@@ -270,7 +358,7 @@ function MovementsTable({ rows, showOffice, withBalance, onEdit }: {
             </tr>
           );
         })}
-        {!rows.length && <tr><td colSpan={cols} className="empty">لا توجد حركات في هذه الفترة</td></tr>}
+        {!rows.length && <tr><td colSpan={cols} className="empty">{emptyText}</td></tr>}
       </tbody>
     </table>
   );
