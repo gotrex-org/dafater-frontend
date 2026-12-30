@@ -160,8 +160,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!user) return false;
     // التصفية بالربط مش بالصلاحية: المالك، أو حساب مربوط باسم — حتى الأدمن غير المربوط لأ
     if (view === 'settlement') return !!user.isPrimary || !!user.settlementLinked;
-    // الإشعارات لمن حُددت له خزن يتابعها
-    if (view === 'notifications') return !!user.notifyTreasuryIds?.length;
+    // الإشعارات للمالك (حركة الحسابات) ولمن حُددت له خزن يتابعها
+    if (view === 'notifications') return !!user.isPrimary || !!user.notifyTreasuryIds?.length;
     // التقفيل لمن حُدد له فقط، حتى المالك لا يراه
     if (view === 'closing') return !!user.closeTreasuryIds?.length;
     return user.admin || user.views.includes(view);

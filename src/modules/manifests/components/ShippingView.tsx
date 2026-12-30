@@ -48,7 +48,7 @@ export function ShippingView() {
   const [to, setTo] = useState(todayISO());
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState<{ row: string; col: Col } | null>(null);
-  const [tab, setTab] = useState<'vehicles' | 'loading' | 'cartons'>('loading');
+  const [tab, setTab] = useState<'vehicles' | 'loading' | 'cartons'>('vehicles');
   const { data, isLoading } = useShippingGrid(from, to);
   const editable = can('shipping');
 
@@ -77,7 +77,7 @@ export function ShippingView() {
       />
       <div style={{ display: 'flex', marginBottom: 12 }}>
         <SegmentedControl
-          options={[{ value: 'loading', label: 'العمالة' }, { value: 'cartons', label: 'الكراتين (الشفتنة)' }, { value: 'vehicles', label: 'العربيات' }]}
+          options={[{ value: 'vehicles', label: 'العربيات' }, { value: 'loading', label: 'العمالة' }, { value: 'cartons', label: 'الكراتين (الشفتنة)' }]}
           value={tab}
           onChange={(v) => { setTab(v); setOpen(null); }}
         />

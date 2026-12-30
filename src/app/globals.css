@@ -1157,3 +1157,52 @@ header.appbar .userbox .ntf-panel b { color: var(--ink); }
 .closing-list li { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--line); white-space: pre-line; overflow-wrap: anywhere; }
 .closing-list li:first-child { border-top: 0; }
 .closing-list small { color: var(--ink-soft); }
+
+/* ===== قائمة الأقسام في جانب الصفحة (اختيار من الإعدادات) ===== */
+.with-side { --side: 226px; padding-inline-start: var(--side); }
+.with-side.mini { --side: 66px; }
+.sidenav { position: fixed; inset-block: 0; inset-inline-start: 0; width: var(--side); z-index: 40; background: var(--ink); color: #cfd9dc; display: flex; flex-direction: column; }
+.sidenav .logo { font-family: "Cairo"; font-weight: 800; font-size: 21px; color: #fff; }
+.sidenav .logo b { color: var(--gold); }
+.sidenav-top { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px 6px; }
+.sidenav nav { flex: 1; overflow-y: auto; padding: 0 10px 14px; scrollbar-width: thin; scrollbar-color: #4a5a64 transparent; }
+.sidenav h2 { font-family: inherit; font-size: 13px; font-weight: 700; color: #93a4ac; margin: 11px 10px 3px; }
+.sidenav nav button {
+  display: flex; align-items: center; gap: 11px; width: 100%; padding: 7px 10px; border: none; border-radius: 9px;
+  background: none; color: inherit; font-size: 15px; font-weight: 700; text-align: start; white-space: nowrap;
+}
+.sidenav nav button:hover { background: rgba(255,255,255,.08); }
+.sidenav nav button.active { background: var(--accent); color: #fff; }
+.sidenav svg { flex: none; }
+.sidenav-menu { width: 38px; height: 38px; display: inline-grid; place-items: center; background: none; border: none; border-radius: 9px; color: inherit; font-size: 17px; }
+.sidenav-menu:hover { background: rgba(128,128,128,.2); }
+.sidenav-veil, .sidenav-close, .sidenav-open { display: none; }
+/* شريط النوافذ المفتوحة خارج .with-side، فيُزاح من هنا حتى لا يغطي القائمة */
+@media (min-width: 901px) {
+  body:has(.with-side) .draft-dock { inset-inline-start: 238px; }
+  body:has(.with-side.mini) .draft-dock { inset-inline-start: 78px; }
+  .mini .sidenav-top { justify-content: center; padding-inline: 0; }
+  .mini .sidenav .logo, .mini .sidenav nav span { display: none; }
+  .mini .sidenav h2 { font-size: 0; height: 1px; background: rgba(255,255,255,.15); margin: 9px 8px; }
+  .mini .sidenav nav button { justify-content: center; padding: 10px 0; }
+  .with-side header.appbar { background: var(--surface); color: var(--ink); border-bottom: 1px solid var(--line); padding-block: 9px; }
+  .with-side header.appbar .logo { display: none; }
+  .with-side header.appbar .userbox { color: var(--ink-soft); }
+  .with-side header.appbar .userbox b { color: var(--ink); }
+  .with-side header.appbar .logout, .with-side header.appbar .ntf-bell { background: var(--line-soft); color: var(--ink); }
+}
+@media (max-width: 900px) {
+  .with-side, .with-side.mini { --side: 0px; }
+  .with-side .appbar-title, .sidenav-shrink { display: none; }
+  .sidenav-open, .sidenav-close { display: inline-grid; }
+  .sidenav { width: 270px; visibility: hidden; transform: translateX(100%); transition: transform .2s, visibility .2s; }
+  .sidenav nav button { padding-block: 10px; }
+  body:has(.sidenav-slot[data-open="true"]) .draft-dock { visibility: hidden; }
+  .sidenav-slot[data-open="true"] .sidenav { visibility: visible; transform: none; }
+  .sidenav-slot[data-open="true"] .sidenav-veil { display: block; position: fixed; inset: 0; z-index: 39; background: rgba(28,42,51,.5); }
+}
+@media (prefers-reduced-motion: reduce) { .sidenav { transition: none; } }
+@media print {
+  .sidenav-slot { display: none !important; }
+  .with-side { padding: 0 !important; }
+}

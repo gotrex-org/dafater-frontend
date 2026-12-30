@@ -25,7 +25,7 @@ export function NotificationsView() {
 
   return (
     <>
-      <PageTitle title="الإشعارات" subtitle="كل إشعارات الخزن بتواريخها" />
+      <PageTitle title="الإشعارات" subtitle="كل الإشعارات بتواريخها" />
       <div className="toolbar" style={{ gap: 8, flexWrap: 'wrap' }}>
         {FILTERS.map((f) => (
           <button key={f.key} className={`btn btn-sm ${status === f.key ? 'btn-primary' : 'btn-ghost'}`} onClick={() => { setStatus(f.key); setPage(1); }}>

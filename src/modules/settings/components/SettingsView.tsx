@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { PageTitle, StatsGrid, StatCard, Field, CollapsibleSection, SegmentedControl } from '@/components/common';
 import { useAuth } from '@/lib/auth';
+import { setNavPlace, useNavLayout, type NavPlace } from '@/lib/nav-layout';
 import { useDashboard } from '../../dashboard/hooks';
 import { useConfig, useUpdateConfig } from '../../config/hooks';
 import { UsersManager } from '../../users/components/UsersManager';
@@ -13,6 +14,7 @@ import { ChargeTypesManager } from '../../charge-types/components/ChargeTypesMan
 
 export function SettingsView() {
   const { user, can } = useAuth();
+  const { place } = useNavLayout();
   const { data: dash } = useDashboard();
   const { data: config } = useConfig();
   const updateConfig = useUpdateConfig();
@@ -96,6 +98,18 @@ export function SettingsView() {
         <StatCard variant="gold" label="الأصناف" value={counts?.products ?? '—'} />
         <StatCard label="الفواتير" value={counts?.invoices ?? '—'} />
       </StatsGrid>
+
+      <CollapsibleSection title="شكل البرنامج">
+        <div className="card" style={{ padding: 16, display: 'grid', gap: 10, justifyItems: 'start' }}>
+          <b>مكان قائمة الأقسام</b>
+          <SegmentedControl<NavPlace>
+            value={place}
+            onChange={setNavPlace}
+            options={[{ value: 'top', label: 'أعلى الصفحة' }, { value: 'side', label: 'جانب الصفحة' }]}
+          />
+          <div className="muted" style={{ fontSize: 13 }}>يُطبَّق الاختيار على هذا الجهاز فقط، ولا يغيّر الشكل عند باقي المستخدمين.</div>
+        </div>
+      </CollapsibleSection>
 
       <CollapsibleSection title="إعدادات الطلبيات">
         <div className="card" style={{ padding: 16, display: 'grid', gap: 10 }}>

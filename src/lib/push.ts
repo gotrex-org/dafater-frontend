@@ -1,5 +1,5 @@
 // إشعارات الموبايل (Web Push). الاشتراك على الجهاز نفسه ومستقل عن جلسة الدخول، فالإشعارات
-// تصل والموقع مقفول. الإشعار يفتح /treasury?t=<الخزنة>.
+// تصل والموقع مقفول. الإشعار يفتح /treasury?t=<الخزنة> أو /ledger?p=<الطرف>.
 import { api } from './api';
 
 export type PushState = 'on' | 'off' | 'denied' | 'needs-install' | 'unsupported';
@@ -77,11 +77,17 @@ const TARGET_KEY = 'dafater-notification-target';
 export const OPEN_TREASURY_EVENT = 'dafater:open-treasury';
 
 const targetIn = (search: string) => new URLSearchParams(search).get('t');
+/** الطرف في رابط إشعار حركة حساب. */
+export const partyIn = (search: string) => {
+  const p = new URLSearchParams(search).get('p');
+  return p && /^\w+$/.test(p) ? p : null;
+};
 
 /** الجلسة غالباً منتهية وقت الضغط على الإشعار: نحفظ الوجهة لما بعد الدخول. */
 export function rememberTarget() {
-  if (location.pathname === '/treasury' && targetIn(location.search)) {
-    sessionStorage.setItem(TARGET_KEY, location.pathname + location.search);
+  const { pathname, search } = location;
+  if ((pathname === '/treasury' && targetIn(search)) || (pathname === '/ledger' && notificationIn(search))) {
+    sessionStorage.setItem(TARGET_KEY, pathname + search);
   }
 }
 

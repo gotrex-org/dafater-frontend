@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { CustomerPortal } from '@/modules/portal/CustomerPortal';
@@ -15,7 +15,10 @@ import { RemindersView } from '@/modules/reminders/components/RemindersView';
 import { useDeleteRequests } from '@/modules/delete-requests/hooks';
 import { DeleteRequestsView } from '@/modules/delete-requests/components/DeleteRequestsView';
 import { PushToggle } from '@/components/PushToggle';
-import { announceTreasury, GO_EVENT, notificationIn } from '@/lib/push';
+import { NavIcon, SideNav } from '@/components/SideNav';
+import { setNavMini, useNavLayout } from '@/lib/nav-layout';
+import { LedgerDetailById } from '@/modules/parties/components/LedgerView';
+import { announceTreasury, GO_EVENT, notificationIn, partyIn } from '@/lib/push';
 import { NotificationBell } from '@/modules/notifications/components/NotificationBell';
 import { notificationKeys, useSetRead } from '@/modules/notifications/hooks';
 import { useQueryClient } from '@tanstack/react-query';
@@ -25,7 +28,7 @@ import { useQueryClient } from '@tanstack/react-query';
 // intact. Route children aren't rendered here; the outlet renders the active section.
 function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimary: boolean; onLogout: () => void }) {
   const { can } = useAuth();
-  const { navigateSection, newSection, activeSectionView } = useWindows();
+  const { navigateSection, newSection, activeSectionView, open: openWindow } = useWindows();
   const pathname = usePathname();
   const router = useRouter();
   const { data: due } = useReminderDueCount(isPrimary);
@@ -34,6 +37,10 @@ function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimar
   // أي حذف من غير المالك بيستنى موافقته
   const { data: deleteRequests } = useDeleteRequests(isPrimary);
   const [deletesOpen, setDeletesOpen] = useState(false);
+  const { place, mini } = useNavLayout();
+  const side = place === 'side';
+  const [menuOpen, setMenuOpen] = useState(false); // القائمة الجانبية على الموبايل
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
 
   const spec = (s: SectionDef) => ({ view: s.view, title: s.label, href: s.href, node: <s.Component /> });
   const openSection = (s: SectionDef) => navigateSection(spec(s));
@@ -47,7 +54,7 @@ function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimar
     if (!s) return;
     if (canOpenSection(s, can, isPrimary)) { openSection(s); return; }
     // إشعار خزنة لمن لا يملك صلاحية الخزنة
-    if (s.view === 'treasury' && notificationIn(location.search)) { router.replace('/notifications'); return; }
+    if (['treasury', 'ledger'].includes(s.view) && notificationIn(location.search)) { router.replace('/notifications'); return; }
     const fallback = firstAllowedSection(can, isPrimary);
     if (fallback && fallback.href !== pathname) router.replace(fallback.href);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -63,9 +70,21 @@ function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimar
     if (n) setRead({ id: n, read: true });
   }, [pathname, setRead]);
 
+  // كشف حساب من إشعار: نافذة فوق الصفحة، فلا يضيع كشف مفتوح
+  const openStatement = (uid: string) => openWindow({
+    id: `ledger-${uid}`, title: 'كشف حساب', render: (close) => <LedgerDetailById uid={uid} onBack={close} />,
+  });
+  useEffect(() => {
+    const uid = pathname === '/ledger' ? partyIn(location.search) : null;
+    if (uid && can('ledger')) openStatement(uid);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
+
   const go = (url: string) => {
     const s = sectionByHref(url.split('?')[0]);
     if (!s || !canOpenSection(s, can, isPrimary)) return;
+    const uid = s.view === 'ledger' ? partyIn(url.split('?')[1] ?? '') : null;
+    if (uid) { openStatement(uid); return; }
     if (s.view === 'treasury') announceTreasury(url);
     openSection(s);
     router.push(url);
@@ -84,10 +103,11 @@ function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimar
     const onMessage = (e: MessageEvent) => {
       if (e.data?.type === 'notification') { qc.invalidateQueries({ queryKey: notificationKeys.all }); return; }
       const url = e.data?.type === 'open' ? String(e.data.url) : '';
-      if (!url.startsWith('/treasury')) return;
+      const view = url.startsWith('/treasury') ? 'treasury' : url.startsWith('/ledger') ? 'ledger' : '';
+      if (!view) return;
       const n = notificationIn(url.split('?')[1] ?? '');
       if (n) setRead({ id: n, read: true });
-      goRef.current(can('treasury') ? url : '/notifications');
+      goRef.current(can(view) ? url : '/notifications');
     };
     navigator.serviceWorker.addEventListener('message', onMessage);
     return () => navigator.serviceWorker.removeEventListener('message', onMessage);
@@ -97,9 +117,20 @@ function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimar
   const navSections = SECTIONS.filter((s) => s.nav && canOpenSection(s, can, isPrimary));
   const dueCount = (due?.count ?? 0) + (whDue?.count ?? 0);
 
+  const navButton = (s: SectionDef) => ({
+    className: activeSectionView === s.view ? 'active' : '',
+    title: `${s.label} — بالـ Shift أو زرار الماوس الأوسط يفتح نسخة تانية في تاب جديد`,
+    // Shift/middle click = نسخة تانية دايمًا، زي ما بتعمل في المتصفح.
+    onClick: (e: React.MouseEvent) => { if (e.shiftKey) newSection(spec(s)); else openSection(s); router.push(s.href); closeMenu(); },
+    onAuxClick: (e: React.MouseEvent) => { if (e.button === 1) { e.preventDefault(); newSection(spec(s)); router.push(s.href); closeMenu(); } },
+  });
+
   return (
     <>
+      <div className={side ? `with-side${mini ? ' mini' : ''}` : undefined}>
       <header className="appbar">
+        {side && <button className="sidenav-menu sidenav-open" onClick={() => setMenuOpen(true)} aria-label="فتح القائمة"><NavIcon name="menu" /></button>}
+        {side && <b className="appbar-title">{SECTIONS.find((s) => s.view === activeSectionView)?.label}</b>}
         <span className="logo">دفا<b>تر</b></span>
         <div className="userbox">
           {isPrimary && (
@@ -122,22 +153,17 @@ function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimar
           <button className="logout" onClick={onLogout}>خروج</button>
         </div>
       </header>
-      <nav className="tabs">
-        {navSections.map((s) => (
-          <button
-            key={s.view}
-            className={activeSectionView === s.view ? 'active' : ''}
-            style={{ background: 'none', border: 'none', cursor: 'pointer' }}
-            title={`${s.label} — بالـ Shift أو زرار الماوس الأوسط يفتح نسخة تانية في تاب جديد`}
-            // Shift/middle click = نسخة تانية دايمًا، زي ما بتعمل في المتصفح.
-            onClick={(e) => { if (e.shiftKey) newSection(spec(s)); else openSection(s); router.push(s.href); }}
-            onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); newSection(spec(s)); router.push(s.href); } }}
-          >
-            {s.label}
-          </button>
-        ))}
-      </nav>
+      {side ? (
+        <SideNav sections={navSections} buttonProps={navButton} open={menuOpen} onClose={closeMenu} onToggleMini={() => setNavMini(!mini)} />
+      ) : (
+        <nav className="tabs">
+          {navSections.map((s) => (
+            <button key={s.view} {...navButton(s)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>{s.label}</button>
+          ))}
+        </nav>
+      )}
       <main className="page"><SectionOutlet /></main>
+      </div>
 
       {remindersOpen && (
         <div className="modal-overlay" onClick={() => setRemindersOpen(false)}>
