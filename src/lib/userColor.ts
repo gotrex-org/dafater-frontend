@@ -1,15 +1,29 @@
-// One stable colour per user (by name), used to tint rows in any list that mixes
-// multiple users' activity — activity log, treasury movements, daily report, … — so
-// each user's rows are instantly distinguishable at a glance.
-const USER_COLORS = ['#0f6e5c', '#b23a2e', '#2c5a86', '#b98a2e', '#7a3e9d', '#0b7285', '#a83232'];
+'use client';
 
-export function colorFor(name?: string | null): string {
-  if (!name) return '#8a8a8a';
-  return USER_COLORS[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % USER_COLORS.length];
+// لون ثابت لكل مستخدم في القوائم التي تجمع حركات أكثر من مستخدم (سجل النشاط، الخزنة).
+// اللون بترتيب المستخدم وليس بحروف اسمه، فلا يتكرر لون بين مستخدمين.
+import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { api } from './api';
+
+const COLORS = [
+  '#0f6e5c', '#c2410c', '#1d4ed8', '#7e22ce', '#a16207', '#be185d',
+  '#0e7490', '#4d7c0f', '#78350f', '#b91c1c', '#4338ca', '#334155',
+];
+const UNKNOWN = '#8a8a8a'; // مستخدم محذوف أو تغيّر اسمه
+
+export function colorAt(i: number): string {
+  // بعد الألوان المختارة: درجات موزعة لا تتكرر
+  return COLORS[i] ?? `hsl(${Math.round((i * 137.508) % 360)} 60% 32%)`;
 }
 
-// A soft, light wash of the user's colour for a whole-row background tint (same hue,
-// lighter shade — readable under normal text).
-export function rowTint(name?: string | null): string {
-  return name ? colorFor(name) + '24' : 'transparent';
+export function useUserColors() {
+  const { data } = useQuery({ queryKey: ['users', 'colors'], queryFn: () => api.get<string[]>('/auth/staff'), staleTime: 5 * 60_000 });
+  return useMemo(() => {
+    const byName = new Map([...new Set(data ?? [])].map((name, i) => [name, colorAt(i)]));
+    const colorFor = (name?: string | null) => (name && byName.get(name)) || UNKNOWN;
+    // خلفية السطر: نفس اللون بدرجة خفيفة لا تؤثر على القراءة
+    const rowTint = (name?: string | null) => (name ? `color-mix(in srgb, ${colorFor(name)} 14%, transparent)` : 'transparent');
+    return { colorFor, rowTint };
+  }, [data]);
 }

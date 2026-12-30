@@ -8,7 +8,7 @@ import { useAuth } from '@/lib/auth';
 import { useUsers } from '../../users/hooks';
 import { RecordOpener, canOpenRecord } from '../../records/RecordOpener';
 import { useAudit, useUndoAudit, useReviewAudit } from '../hooks';
-import { colorFor, rowTint } from '@/lib/userColor';
+import { useUserColors } from '@/lib/userColor';
 import type { AuditLog } from '../dtos';
 
 const FIELD_LABELS: Record<string, string> = {
@@ -203,6 +203,7 @@ function InvoiceItemsDetail({ snap }: { snap: any }) {
 
 function AuditDetail({ log, onBack, onOpen }: { log: AuditLog; onBack: () => void; onOpen: (entity: string, uid: string) => void }) {
   const { user } = useAuth();
+  const { colorFor } = useUserColors();
   const undoAudit = useUndoAudit();
   const reviewAudit = useReviewAudit();
   const [confirm, setConfirm] = useState(false);
@@ -374,6 +375,7 @@ export function AuditView() {
   const [target, setTarget] = useState<{ entity: string; uid: string } | null>(null);
   const [restoreErr, setRestoreErr] = useState('');
   const { user: authUser } = useAuth();
+  const { colorFor, rowTint } = useUserColors();
   const { data: users } = useUsers();
   const { data, isLoading } = useAudit({
     page, pageSize,

@@ -15,7 +15,7 @@ import { EditTransactionModal } from '../../transactions/components/EditTransact
 import { ExpenseCategoriesManager } from '../../expense-categories/components/ExpenseCategoriesManager';
 import { RecordOpener } from '../../records/RecordOpener';
 import { confirmCascadeDelete } from '@/lib/cascadeDelete';
-import { colorFor, rowTint } from '@/lib/userColor';
+import { useUserColors } from '@/lib/userColor';
 import { clearPendingTreasury, OPEN_TREASURY_EVENT, treasuryFromUrl } from '@/lib/push';
 import { ActivityBadge } from '@/lib/activity';
 import type { TreasuryAccount, TreasuryMovement, ExpenseByCategory } from '../dtos';
@@ -36,6 +36,7 @@ type Mode = null | 'add' | 'edit-pick' | 'edit-form' | 'delete-pick';
 
 export function TreasuryView() {
   const { can, user } = useAuth();
+  const { colorFor, rowTint } = useUserColors();
   const { data: accounts } = useAllTreasury();
   const { data: byCat } = useExpensesByCategory();
   const [filterTreasuryId, setFilterTreasuryId] = useState<string>(treasuryFromUrl);
