@@ -36,7 +36,6 @@ export function ClosingCard({ s }: { s: ClosingStatus }) {
 
   return (
     <div className="card closing-card">
-      <h3>{s.name}</h3>
       {s.last ? (
         <p className="closing-last">
           آخر تقفيل: {fmtDateTime(s.last.createdAt)}<br />
