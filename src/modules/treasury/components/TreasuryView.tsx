@@ -32,6 +32,9 @@ function movementSource(m: TreasuryMovement): { entity: string; uid: string } | 
 const cashIn = (m: TreasuryMovement) => (m.cashIn || 0) + (m.cashIn2 || 0);
 const cashOut = (m: TreasuryMovement) => (m.cashOut || 0) + (m.cashOut2 || 0);
 
+// دفعات السائقين: اسم المستخدم يظهر، والسطر يبقى أبيض بدون تلوين
+const DRIVER_TYPES = new Set(['driverFreight', 'driverTea', 'driverDelay', 'driverAdvance', 'driverWeightDiff', 'سلفة سائق']);
+
 type Mode = null | 'add' | 'edit-pick' | 'edit-form' | 'delete-pick';
 
 export function TreasuryView() {
@@ -380,7 +383,7 @@ export function TreasuryView() {
             columns={moveCols}
             rows={moves?.data ?? []}
             rowKey={(m) => m.id}
-            rowStyle={(m) => ({ background: rowTint(m.createdBy?.name) })}
+            rowStyle={(m) => ({ background: DRIVER_TYPES.has(m.type) ? 'transparent' : rowTint(m.createdBy?.name) })}
             onRowClick={(m) => { const src = movementSource(m); if (src) setRecordTarget(src); }}
             loading={isLoading}
             emptyText={filtered ? 'لا توجد حركات مطابقة للفلتر' : 'لا توجد حركات'}
