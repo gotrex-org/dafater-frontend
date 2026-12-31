@@ -5,6 +5,7 @@ export interface PermGroup {
   page: string; // the page-level "view" key (lets the user open the page)
   label: string;
   actions: { key: string; label: string }[];
+  ownerOnly?: boolean; // يمنحها المالك فقط، ولا يأخذها المدير تلقائياً
 }
 
 export const PERMISSIONS: PermGroup[] = [
@@ -91,6 +92,7 @@ export const PERMISSIONS: PermGroup[] = [
     ],
   },
   { page: 'audit', label: 'سجل النشاط', actions: [] },
+  { page: 'whatsapp', label: 'وارد واتساب', actions: [], ownerOnly: true },
   {
     page: 'settlement', label: 'تصفية', actions: [
       { key: 'settlement.prices', label: 'إدخال وتعديل قوائم أسعار المورد (التصفية برأس المال)' },

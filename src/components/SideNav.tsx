@@ -3,12 +3,14 @@
 import { useEffect, type ButtonHTMLAttributes } from 'react';
 import type { SectionDef } from '@/lib/sections';
 import { TasksBadge } from '@/modules/daily-tasks/components/TasksBadge';
+import { WhatsAppBadge } from '@/modules/whatsapp/components/WhatsAppBadge';
 import { openDailyTasks } from '@/modules/daily-tasks/open';
 
 const ICONS: Record<string, string> = {
   dash: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
   tasks: 'M9 4h6v3H9zM9 5H5v16h14V5h-4M8.5 14l2.5 2.5 4.5-5',
   entry: 'M4 20l1-5L16 4l4 4L9 19z',
+  whatsapp: 'M4 20l1.3-4A8 8 0 1112 20a8 8 0 01-4-1zM9 10h6M9 13.5h4',
   invoices: 'M6 3h9l4 4v14H6zM9 11h7M9 15h7',
   ledger: 'M5 4h14v16H5zM9 4v16M12 9h4',
   settlement: 'M12 4v16M7 20h10M5 7h14M5 7l-2 6h4zM19 7l-2 6h4z',
@@ -29,7 +31,7 @@ const ICONS: Record<string, string> = {
 };
 
 const GROUPS: { title: string; views: string[] }[] = [
-  { title: '', views: ['dash', 'entry'] },
+  { title: '', views: ['dash', 'entry', 'whatsapp'] },
   { title: 'الحسابات', views: ['invoices', 'ledger', 'settlement'] },
   { title: 'النقل والشحن', views: ['manifests', 'driver-trips', 'clearance', 'contractors', 'shipping'] },
   { title: 'المخازن والخزنة والأصناف', views: ['inventory', 'treasury', 'closing', 'products'] },
@@ -75,7 +77,7 @@ export function SideNav({ sections, buttonProps, open, onClose, onToggleMini, us
       <NavIcon name="tasks" /><span>مهام معلقة</span><TasksBadge />
     </button>
   );
-  const link = (s: SectionDef) => <button key={s.view} {...buttonProps(s)}><NavIcon name={s.view} /><span>{s.label}</span></button>;
+  const link = (s: SectionDef) => <button key={s.view} {...buttonProps(s)}><NavIcon name={s.view} /><span>{s.label}</span>{s.view === 'whatsapp' && <WhatsAppBadge />}</button>;
 
   return (
     <div className="sidenav-slot" data-open={open}>

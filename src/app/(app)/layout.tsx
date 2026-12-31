@@ -16,6 +16,7 @@ import { useDeleteRequests } from '@/modules/delete-requests/hooks';
 import { DeleteRequestsView } from '@/modules/delete-requests/components/DeleteRequestsView';
 import { PushToggle } from '@/components/PushToggle';
 import { NavIcon, SideNav } from '@/components/SideNav';
+import { WhatsAppBadge } from '@/modules/whatsapp/components/WhatsAppBadge';
 import { useStickyHeads } from '@/lib/stickyHeads';
 import { useRefreshTasksOnSave } from '@/modules/daily-tasks/hooks';
 import { setNavMini, useNavLayout } from '@/lib/nav-layout';
@@ -162,7 +163,7 @@ function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimar
       ) : (
         <nav className="tabs">
           {navSections.map((s) => (
-            <button key={s.view} {...navButton(s)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>{s.label}</button>
+            <button key={s.view} {...navButton(s)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>{s.label}{s.view === 'whatsapp' && <WhatsAppBadge />}</button>
           ))}
         </nav>
       )}

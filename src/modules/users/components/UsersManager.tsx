@@ -10,7 +10,8 @@ import { useAllTreasury } from '../../treasury/hooks';
 import { useUsers, useCreateUser, useUpdateUser, useDeleteUser } from '../hooks';
 import type { User } from '../dtos';
 
-const ALL_KEYS = PERMISSIONS.flatMap((g) => [g.page, ...g.actions.map((a) => a.key)]);
+const OWNER_KEYS = PERMISSIONS.filter((g) => g.ownerOnly).map((g) => g.page);
+const ALL_KEYS = PERMISSIONS.filter((g) => !g.ownerOnly).flatMap((g) => [g.page, ...g.actions.map((a) => a.key)]);
 
 // نص "آخر ظهور" نسبي (من X دقيقة/ساعة/يوم)
 function sinceText(iso?: string | null): string {
@@ -42,6 +43,7 @@ function PresenceBadge({ user }: { user: User }) {
 }
 
 function PermTree({ admin, views, setViews }: { admin: boolean; views: string[]; setViews: (v: string[]) => void }) {
+  const { user: me } = useAuth();
   const has = (k: string) => views.includes(k);
   const togglePage = (page: string) => {
     if (has(page)) {
@@ -54,12 +56,12 @@ function PermTree({ admin, views, setViews }: { admin: boolean; views: string[];
     else setViews(Array.from(new Set([...views, key, page])));
   };
   return (
-    <div style={{ display: 'grid', gap: 10, opacity: admin ? 0.5 : 1 }}>
+    <div style={{ display: 'grid', gap: 10 }}>
       {PERMISSIONS.map((g) => (
-        <div key={g.page} style={{ border: '1px solid var(--line-soft)', borderRadius: 8, padding: 8 }}>
+        <div key={g.page} style={{ border: '1px solid var(--line-soft)', borderRadius: 8, padding: 8, opacity: (g.ownerOnly ? !me?.isPrimary : admin) ? 0.5 : 1 }}>
           <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 800 }}>
-            <input type="checkbox" checked={admin || has(g.page)} disabled={admin} onChange={() => togglePage(g.page)} />
-            {g.label}
+            <input type="checkbox" checked={(admin && !g.ownerOnly) || has(g.page)} disabled={g.ownerOnly ? !me?.isPrimary : admin} onChange={() => togglePage(g.page)} />
+            {g.label}{g.ownerOnly && <span className="muted" style={{ fontWeight: 400, fontSize: 12.5 }}>يمنحها المالك فقط، حتى للمدير</span>}
           </label>
           {g.actions.length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 6, paddingInlineStart: 24 }}>
@@ -280,7 +282,7 @@ function UserRow({ user, canDelete }: { user: User; canDelete: boolean }) {
               </label>
               {!admin && (
                 <div className="toolbar" style={{ marginBottom: 0 }}>
-                  <button className="btn btn-ghost btn-sm" onClick={() => setViews(ALL_KEYS)}>تحديد الكل</button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => setViews([...ALL_KEYS, ...views.filter((v) => OWNER_KEYS.includes(v))])}>تحديد الكل</button>
                   <button className="btn btn-ghost btn-sm" onClick={() => setViews([])}>إلغاء الكل</button>
                 </div>
               )}
@@ -362,7 +364,7 @@ function NewUser() {
         name: name.trim(), username: username.trim(), pin, role,
         ...(role === 'CUSTOMER'
           ? { partyId, admin: false, views: [], ledgerPartyIds: [], treasuryIds: [] }
-          : { admin, views: admin ? [] : views, ledgerPartyIds: admin ? [] : ledgerPartyIds, treasuryIds: admin ? [] : treasuryIds }),
+          : { admin, views: admin ? views.filter((v) => OWNER_KEYS.includes(v)) : views, ledgerPartyIds: admin ? [] : ledgerPartyIds, treasuryIds: admin ? [] : treasuryIds }),
       },
       {
         onSuccess: () => { setName(''); setUsername(''); setPin(''); setAdmin(false); setViews(['dash']); setLedgerPartyIds([]); setTreasuryIds([]); setPartyId(''); setRole('STAFF'); setOpen(false); },
