@@ -51,7 +51,7 @@ function DraftRow({ draft, onOpened }: { draft: StoredDraft; onOpened: () => voi
       return;
     }
     const showSaved = (m: Manifest) => open({
-      id: `manifest:${m.id}`, title: `كشف عربية رقم ${m.no}`, render: (close) => <ManifestPrint id={m.id} onClose={close} />,
+      id: `manifest:${m.id}`, title: `كشف عربية رقم ${m.no}`, closeOnOutside: true, render: (close) => <ManifestPrint id={m.id} onClose={close} />,
     });
     open({
       id, title: draft.title,
@@ -83,8 +83,8 @@ function DraftRow({ draft, onOpened }: { draft: StoredDraft; onOpened: () => voi
   const openCurrent = () => {
     const id = draft.refId!;
     onOpened();
-    if (isInvoice) open({ id: `invoice-view:${id}`, title: 'فاتورة', render: (close) => <InvoiceDetailById uid={id} onBack={close} /> });
-    else open({ id: `manifest:${id}`, title: 'كشف عربية', render: (close) => <ManifestPrint id={id} onClose={close} /> });
+    if (isInvoice) open({ id: `invoice-view:${id}`, title: 'فاتورة', closeOnOutside: true, render: (close) => <InvoiceDetailById uid={id} onBack={close} /> });
+    else open({ id: `manifest:${id}`, title: 'كشف عربية', closeOnOutside: true, render: (close) => <ManifestPrint id={id} onClose={close} /> });
   };
   const remove = () => user && removeDraft(user.id, draft.id);
   const cancel = <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAsk(null)}>إلغاء</button>;

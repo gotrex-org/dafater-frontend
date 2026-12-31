@@ -43,7 +43,7 @@ export function TaskSections({ tasks, onOpened }: { tasks: DailyTasks; onOpened:
   const { open } = useWindows();
   const show = (id: string, title: string, render: (close: () => void) => ReactNode) => () => {
     onOpened();
-    open({ id, title, render });
+    open({ id, title, closeOnOutside: true, render });
   };
 
   const openApproval = (a: NonNullable<DailyTasks['approvals']>[number]) => {

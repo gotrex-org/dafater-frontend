@@ -31,7 +31,9 @@ function place(wrap: HTMLElement, bars: number) {
   if (sticky) return;
 
   // جدول أعرض من الشاشة أو داخل نافذة: العنوان ينزل بمقدار التمرير
-  const top = scroller ? Math.max(scroller.getBoundingClientRect().top, 0) : bars;
+  // شريط النافذة ثابت أعلاها، فالعنوان يقف تحته
+  const bar = wrap.closest('.draft-overlay-inner, .modal')?.querySelector<HTMLElement>(':scope > .win-chrome, :scope > .modal-head');
+  const top = scroller ? Math.max(scroller.getBoundingClientRect().top + (bar && scroller.contains(bar) ? bar.offsetHeight : 0), 0) : bars;
   const box = table.getBoundingClientRect();
   const shift = Math.min(Math.max(top - box.top, 0), Math.max(box.height - head.offsetHeight * 2, 0));
   table.style.setProperty('--head-shift', `${Math.round(shift)}px`);

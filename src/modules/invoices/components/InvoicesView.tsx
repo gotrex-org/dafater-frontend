@@ -27,6 +27,7 @@ export function InvoicesView() {
   const { data: editRequests } = useInvoiceEditRequests(!!user?.isPrimary);
   const openEditRequests = () => open({
     title: 'تعديلات بانتظار الموافقة',
+    closeOnOutside: true,
     render: () => <InvoiceEditRequests />,
   });
   const [section, setSection] = useState<'invoices' | 'returns' | 'discounts' | 'deals'>('invoices');

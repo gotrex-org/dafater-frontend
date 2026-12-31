@@ -20,20 +20,26 @@ function LegCard({ leg }: { leg: TransferLeg }) {
   );
 }
 
-/** ملخص الحركة قبل تسجيلها: «تم» يسجل، و«تعديل» يرجع للخانات كما هي. */
+/** ملخص الحركة قبل تسجيلها: «تم» يسجل، و«تعديل» و× والضغط خارجه يرجع للخانات كما هي بدون تسجيل. */
 export function CashReviewModal({ title, amount, rows, legs, error, saving, onConfirm, onEdit }: {
   title: string; amount: string; rows: DetailRow[]; legs?: TransferLeg[]; error?: string; saving: boolean; onConfirm: () => void; onEdit: () => void;
 }) {
   // التركيز على النافذة وليس على «تم»، حتى لا تسجل ضغطة Enter مستمرة الحركة بدون مراجعة
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => box.current?.focus(), []);
+  // تحديد نص ينتهي خارج الملخص لا يقفله، ولا الضغطة الثانية من ضغط مزدوج على «تسجيل»
+  const pressedOutside = useRef(false);
   return (
-    <div className="modal-overlay">
+    <div
+      className="modal-overlay"
+      onPointerDown={(e) => { pressedOutside.current = e.target === e.currentTarget; }}
+      onClick={(e) => { if (!saving && e.detail < 2 && pressedOutside.current && e.target === e.currentTarget) onEdit(); }}
+    >
       <div
         ref={box} className="modal cash-review" role="dialog" aria-modal="true" aria-label="مراجعة الحركة" tabIndex={-1}
         onKeyDown={(e) => { if (e.key === 'Escape' && !saving) onEdit(); }}
       >
-        <div className="modal-head"><b>مراجعة الحركة قبل التسجيل</b></div>
+        <div className="modal-head"><b>مراجعة الحركة قبل التسجيل</b><button type="button" className="btn btn-ghost btn-sm" aria-label="إغلاق" title="إغلاق بدون تسجيل" disabled={saving} onClick={onEdit}>×</button></div>
         <div className="modal-body modal-scroll">
           <div className="cash-review-total"><span>{title}</span><b>{amount}</b></div>
           {legs && <div className="transfer-legs">{legs.map((l) => <LegCard key={l.out ? 'out' : 'in'} leg={l} />)}</div>}

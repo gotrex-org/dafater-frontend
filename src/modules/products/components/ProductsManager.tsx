@@ -75,6 +75,7 @@ function ProductRow({ product, canManage, selected, selectDisabled, onToggle }: 
           onClick={() => openWin({
             id: `product-card:${product.id}`,
             title: `كارت الصنف — ${product.name}`,
+            closeOnOutside: true,
             render: (close) => <ProductMovements productId={product.id} name={product.name} onBack={close} backLabel="إغلاق" />,
           })}
         >كارت الصنف</button>

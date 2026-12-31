@@ -299,6 +299,7 @@ export function InventoryView() {
       {prod && (
         <div className="modal-overlay" onClick={() => setProd(null)}>
           <div className="modal" style={{ width: '94%', maxWidth: 920, maxHeight: '90vh', overflow: 'auto' }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head"><b>كارت الصنف</b><button className="btn btn-ghost btn-sm" aria-label="إغلاق" onClick={() => setProd(null)}>×</button></div>
             <div style={{ padding: 16 }}>
               <ProductMovements productId={prod.productId} name={prod.name} onBack={() => setProd(null)} />
             </div>
