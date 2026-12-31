@@ -83,10 +83,11 @@ export const partyIn = (search: string) => {
   return p && /^\w+$/.test(p) ? p : null;
 };
 
-/** الجلسة غالباً منتهية وقت الضغط على الإشعار: نحفظ الوجهة لما بعد الدخول. */
+/** الجلسة غالباً منتهية وقت الضغط على الإشعار أو رابط Claude: نحفظ الوجهة لما بعد الدخول. */
 export function rememberTarget() {
   const { pathname, search } = location;
-  if ((pathname === '/treasury' && targetIn(search)) || (pathname === '/ledger' && notificationIn(search))) {
+  const fromClaude = pathname === '/connect' || pathname.startsWith('/confirm/');
+  if (fromClaude || (pathname === '/treasury' && targetIn(search)) || (pathname === '/ledger' && notificationIn(search))) {
     sessionStorage.setItem(TARGET_KEY, pathname + search);
   }
 }
