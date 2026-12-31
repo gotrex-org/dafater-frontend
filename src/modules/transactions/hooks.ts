@@ -31,6 +31,10 @@ export function usePostEntry() {
   });
 }
 
+export function useRecentChoices() {
+  return useQuery({ queryKey: ['transactions', 'recent-choices'], queryFn: () => transactionsApi.recentChoices() });
+}
+
 export function usePendingCollections() {
   return useQuery({ queryKey: ['transactions', 'pending'], queryFn: () => transactionsApi.pending() });
 }

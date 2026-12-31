@@ -1125,6 +1125,29 @@ header.appbar .userbox .ntf-panel b { color: var(--ink); }
 .push-help-box ol { margin: 0; padding-inline-start: 22px; display: grid; gap: 10px; overflow-y: auto; min-height: 0; }
 .push-help-box .btn { flex-shrink: 0; justify-content: center; }
 
+/* صرف وتوريد نقدية */
+.cash-dirs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 16px; }
+.cash-dir { display: grid; gap: 4px; justify-items: center; padding: 34px 12px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.cash-dir b { font-size: 22px; }
+.cash-dir.out b { color: var(--debit); }
+.cash-dir.in b { color: var(--credit); }
+.cash-dir span { color: var(--ink-soft); }
+.cash-dir:hover, .cash-dir.on { border-color: currentColor; }
+.cash-dir.on { box-shadow: inset 0 0 0 1px currentColor; }
+.cash-dirs.picked { padding-bottom: 0; }
+.cash-dirs.picked .cash-dir { padding: 10px 12px; }
+.cash-dirs.picked .cash-dir b { font-size: 16px; }
+.cash-dirs.picked .cash-dir:not(.on) { opacity: .6; }
+.cash-review { display: flex; flex-direction: column; max-height: 90dvh; }
+.cash-review:focus { outline: none; }
+.cash-review .modal-scroll { padding-bottom: 8px; }
+.cash-review-total { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; padding: 10px 0; }
+.cash-review-total b { font-size: 24px; }
+.cash-review-actions { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); }
+.cash-review-actions .btn { justify-content: center; padding: 13px; font-size: 16px; }
+/* مسافة لأيقونة المساعد العائمة */
+@media (max-width: 768px) { .cash-review-actions { padding-bottom: 88px; } }
+
 /* تقفيل الخزنة */
 .closing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; align-items: start; max-width: 1254px; margin-bottom: 20px; }
 .closing { min-width: 0; max-width: 620px; }

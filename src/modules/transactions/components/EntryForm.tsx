@@ -8,6 +8,7 @@ import { todayISO, EGP, fmtDate, money } from '@/lib/format';
 import { useAuth } from '@/lib/auth';
 import { fieldNavKeyDown } from '@/lib/field-nav';
 import { PageTitle, Field, Combobox, MoneyInput } from '@/components/common';
+import type { DetailRow } from '@/components/common';
 import { PartyCombobox } from '../../invoices/components/PartyCombobox';
 import { useAllParties } from '../../parties/hooks';
 import { useAllTreasury, useTreasuryNames } from '../../treasury/hooks';
@@ -17,8 +18,11 @@ import { useManifests } from '../../manifests/hooks';
 import { ExpenseCategoriesManager } from '../../expense-categories/components/ExpenseCategoriesManager';
 import { WarehouseSchedulesManager } from '../../warehouse-expenses/components/WarehouseSchedulesManager';
 import { GoodsCostPicker } from './GoodsCostPicker';
-import type { CashDir, CashTarget, GoodsMode, GoodsItem } from '../dtos';
-import { usePostEntry, usePendingCollections, useResolveCollection } from '../hooks';
+import { CashDirPicker } from './CashDirPicker';
+import { CashReviewModal } from './CashReviewModal';
+import { byRecent, CASH_TARGETS, cashDirLabel } from '../cash';
+import type { CashDir, CashTarget, GoodsMode, GoodsItem, PostEntryDto } from '../dtos';
+import { usePostEntry, usePendingCollections, useRecentChoices, useResolveCollection } from '../hooks';
 import { useForexAgents, useEgpInAny } from '../../forex/hooks';
 import { usePendingDriverTrips, useAddPayment } from '../../driver-trips/hooks';
 import type { EntryType } from '../dtos';
@@ -276,6 +280,12 @@ export function EntryForm() {
   const [warehouseId, setWarehouseId] = useState('');
   const [cashDir, setCashDir] = useState<CashDir>('out');
   const [cashTarget, setCashTarget] = useState<CashTarget>('warehouse');
+  // أول الشاشة صرف أو توريد فقط، وباقي الخانات بعد الاختيار
+  const [cashPicked, setCashPicked] = useState(false);
+  const { data: recent } = useRecentChoices();
+  const cashStart = type === 'cash' && !cashPicked;
+  // الحركة المعروضة في الملخص، لم تُسجل بعد
+  const [review, setReview] = useState<{ dto: PostEntryDto; title: string; amount: string; rows: DetailRow[] } | null>(null);
   // جهة «شحن»: نوع مصروف العربية (تحميل/شفتنة/تطريد/مصاريف)
   const [shipKind, setShipKind] = useState<'LOADING' | 'SHIFTING' | 'EVICTION' | 'OTHER'>('LOADING');
   const showFreightPicker = type === 'cash' && cashDir === 'out' && (cashTarget === 'warehouse' || cashTarget === 'external') && freightCategory;
@@ -331,6 +341,57 @@ export function EntryForm() {
     setTreasuryId(''); setTreasuryId2(''); setCategoryId(''); setWarehouseId(''); setManifestId(''); setFreightLine(null);
     setAddFee(false); setFeeAmount('500'); setForexAgentId(''); setExpensePartyId('');
     setInvoiceIds([]); setGoodsItems([]); setHolderName(''); setHolderId('');
+    setCustodyDest('treasury'); setCashPicked(false);
+  };
+
+  const pickCashTarget = (t: CashTarget) => {
+    setCashTarget(t);
+    setPartyId(''); setWarehouseId(''); setCategoryId(''); setManifestId(''); setFreightLine(null);
+    setHolderName(''); setHolderId(''); setCustodyDest('treasury');
+  };
+  const pickCashDir = (d: CashDir) => {
+    setError(''); setMsg('');
+    if (!cashPicked) {
+      const last = CASH_TARGETS.find((t) => t.id === recent?.targets[0]);
+      if (last) pickCashTarget(last.id);
+      setCashPicked(true);
+    } else if (cashTarget === 'custody' && d !== cashDir) {
+      setCustodyDest('treasury'); setPartyId(''); setCategoryId('');
+    }
+    setCashDir(d);
+  };
+
+  /** صفوف ملخص الحركة: ما سيُسجل فقط. */
+  const cashRows = (dto: PostEntryDto): DetailRow[] => {
+    const nameIn = (list: { id: string; name: string }[] | undefined, id?: string) => list?.find((x) => x.id === id)?.name;
+    const vehicle = (vehiclesPage?.data ?? []).find((m) => m.id === dto.manifestId);
+    const settle = { treasury: 'رد عهدة كاش', client: 'تحويل العهدة على عميل', category: 'تحويل العهدة لبند مصروف' };
+    const goods = dto.goodsMode === 'invoices' ? `${dto.invoiceIds?.length ?? 0} فاتورة` : `${dto.goodsItems?.length ?? 0} صنف`;
+    const rows: [string, string | undefined | null | false][] = [
+      ['الجهة', CASH_TARGETS.find((t) => t.id === cashTarget)?.name],
+      ['صاحب العهدة', dto.holderName],
+      ['نوع عملية العهدة', dto.custodyDest && settle[dto.custodyDest]],
+      [cashTarget === 'supplier' ? 'المورد' : cashTarget === 'account' ? 'الحساب' : 'العميل', nameIn([...allParties], dto.partyId)],
+      ['المخزن', nameIn(warehouses?.data, dto.warehouseId)],
+      ['البند', nameIn(cats?.data, dto.categoryId)],
+      ['نوع المصروف', dto.shipKind && { LOADING: 'تحميل', SHIFTING: 'شفتنة', EVICTION: 'تطريد', OTHER: 'مصاريف' }[dto.shipKind]],
+      ['العربية', vehicle && `كشف ${vehicle.no} — ${vehicle.clientName}`],
+      ['الناولون على صنف', dto.freightProductId && freightLine && `${freightLine.productName} — فاتورة ${freightLine.invoiceNo}`],
+      ['التوزيع على', dto.goodsMode && goods],
+      [cashDir === 'out' ? 'من خزنة' : 'إلى خزنة', nameIn(treasury?.data, dto.treasuryId)],
+      ['التاريخ', fmtDate(dto.date)],
+      ['البيان', dto.note],
+    ];
+    return rows.flatMap(([label, value]) => (value ? [{ label, value }] : []));
+  };
+
+  const confirmCash = () => {
+    if (!review || postEntry.isPending) return;
+    setError('');
+    postEntry.mutate(review.dto, {
+      onSuccess: () => { setReview(null); setMsg(`تم تسجيل الحركة: ${review.title} ${review.amount} ✓`); reset(); },
+      onError: (e: any) => setError(e.message),
+    });
   };
 
   const submit = () => {
@@ -384,8 +445,7 @@ export function EntryForm() {
       if (cashTarget === 'warehouse' && !warehouseId) return setError('اختر المخزن');
       if (cashTarget === 'external' && !categoryId) return setError('اختر بند المصروف الخارجي');
       if (cashTarget === 'shipping' && !manifestId) return setError('اختر العربية');
-      postEntry.mutate(
-        {
+      const dto: PostEntryDto = {
           type: 'cash', date, amount: Number(amount),
           cashDir, cashTarget,
           treasuryId: needsTreasury ? treasuryId : undefined,
@@ -403,12 +463,10 @@ export function EntryForm() {
             goodsItems: goodsMode !== 'invoices' ? goodsItems.filter((g) => g.productId) : undefined,
           } : {}),
           note: note || undefined,
-        },
-        {
-          onSuccess: () => { setMsg('تم تسجيل الحركة ✓'); reset(); },
-          onError: (e: any) => setError(e.message),
-        },
-      );
+      };
+      const cur = dto.treasuryId ? treasuryCur : activeParty?.currency;
+      const label = cashDirLabel(cashDir, cashTarget);
+      setReview({ dto, title: `${label.title} (${label.hint})`, amount: money(dto.amount, cur), rows: cashRows(dto) });
       return;
     }
 
@@ -469,7 +527,7 @@ export function EntryForm() {
       <div className="card" onKeyDown={fieldNavKeyDown}>
         <div className="toolbar entry-tabs" style={{ padding: 14 }}>
           {allowedTabs.map((tb) => (
-            <button key={tb.t} className={`btn btn-sm ${type === tb.t ? 'btn-primary' : 'btn-ghost'}`} style={{ whiteSpace: 'nowrap' }} onClick={() => setType(tb.t)}>{tb.label}</button>
+            <button key={tb.t} className={`btn btn-sm ${type === tb.t ? 'btn-primary' : 'btn-ghost'}`} style={{ whiteSpace: 'nowrap' }} onClick={() => { setType(tb.t); setCashPicked(false); setError(''); setMsg(''); }}>{tb.label}</button>
           ))}
         </div>
 
@@ -479,59 +537,35 @@ export function EntryForm() {
           </div>
         ) : (
           <>
-            <div className="form-grid">
+            {type === 'cash' && <CashDirPicker value={cashPicked ? cashDir : null} target={cashTarget} onPick={pickCashDir} />}
+            {!cashStart && <div className="form-grid">
               <Field label="التاريخ"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
 
               {type === 'cash' && (
                 <>
-                  <Field label={cashTarget === 'custody' ? 'نوع عملية العهدة' : 'نوع الحركة'}>
-                    {cashTarget === 'custody' ? (
-                      <>
-                        <select
-                          value={cashDir === 'out' ? 'give' : custodyDest === 'client' ? 'client' : custodyDest === 'category' ? 'category' : 'cash'}
-                          onChange={(e) => {
-                            const op = e.target.value;
-                            if (op === 'give') { setCashDir('out'); setCustodyDest('treasury'); }
-                            else if (op === 'cash') { setCashDir('in'); setCustodyDest('treasury'); }
-                            else if (op === 'client') { setCashDir('in'); setCustodyDest('client'); setPartyId(''); }
-                            else { setCashDir('in'); setCustodyDest('category'); setCategoryId(''); }
-                          }}
-                        >
-                          <option value="give">⬆ صرف عهدة (تسليم فلوس للشخص)</option>
-                          <option value="cash">⬇ رد عهدة كاش (تدخل الخزنة)</option>
+                  <Field label="الجهة">
+                    <select value={cashTarget} onChange={(e) => pickCashTarget(e.target.value as CashTarget)}>
+                      {byRecent(CASH_TARGETS, recent?.targets).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                    </select>
+                  </Field>
+
+                  {cashTarget === 'custody' && (
+                    <Field label="نوع عملية العهدة">
+                      {cashDir === 'in' && (
+                        <select value={custodyDest} onChange={(e) => { setCustodyDest(e.target.value as typeof custodyDest); setPartyId(''); setCategoryId(''); }}>
+                          <option value="treasury">⬇ رد عهدة كاش (تدخل الخزنة)</option>
                           <option value="client">↩ تحويل العهدة على عميل (بدون خزنة)</option>
                           <option value="category">↩ تحويل العهدة لبند مصروف (بدون خزنة)</option>
                         </select>
-                        <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
-                          {cashDir === 'out' ? 'الفلوس هتخرج من الخزنة وتتسجّل على الشخص.'
-                            : custodyDest === 'client' ? 'الشخص يتقفل والعهدة تتحوّل على حساب العميل (من غير خزنة).'
-                            : custodyDest === 'category' ? 'الشخص يتقفل والمبلغ يتسجّل مصروف على البند (من غير خزنة).'
-                            : 'الفلوس ترجع للخزنة والشخص يتقفل.'}
-                        </div>
-                      </>
-                    ) : (
-                      <div style={{ display: 'flex', gap: 8 }}>
-                        <button type="button" className={`btn btn-sm ${cashDir === 'out' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setCashDir('out')}>{cashTarget === 'account' ? 'عليه (يزيد المستحق عليه)' : 'صرف (خروج نقدية)'}</button>
-                        <button type="button" className={`btn btn-sm ${cashDir === 'in' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setCashDir('in')}>{cashTarget === 'account' ? 'له (يقلل المستحق عليه)' : 'توريد (دخول نقدية)'}</button>
+                      )}
+                      <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+                        {cashDir === 'out' ? 'صرف عهدة: يخرج المبلغ من الخزنة ويُسجل على الشخص.'
+                          : custodyDest === 'client' ? 'تُقفل عهدة الشخص وتُحوّل إلى حساب العميل بدون خزنة.'
+                          : custodyDest === 'category' ? 'تُقفل عهدة الشخص ويُسجل المبلغ مصروفاً على البند بدون خزنة.'
+                          : 'يرجع المبلغ إلى الخزنة وتُقفل عهدة الشخص.'}
                       </div>
-                    )}
-                  </Field>
-
-                  <Field label="الجهة">
-                    <select value={cashTarget} onChange={(e) => { setCashTarget(e.target.value as CashTarget); setPartyId(''); setWarehouseId(''); setCategoryId(''); setHolderName(''); setHolderId(''); setCustodyDest('treasury'); }}>
-                      <option value="client">عميل</option>
-                      <option value="supplier">مورد</option>
-                      <option value="warehouse">مصاريف مخزن</option>
-                      <option value="external">مصاريف خارجية</option>
-                      <option value="shipping">شحن (مصاريف عربية)</option>
-                      <option value="loading">العمالة (سداد الرصيد)</option>
-                      <option value="cartons">رصيد الكراتين (الشفتنة)</option>
-                      <option value="goods">بضاعة</option>
-                      <option value="custody">عهدة</option>
-                      <option value="account">تسوية حساب</option>
-                      <option value="settlement">تسوية نقدية</option>
-                    </select>
-                  </Field>
+                    </Field>
+                  )}
 
                   {cashTarget === 'custody' && (
                     <Field label="صاحب العهدة">
@@ -555,7 +589,7 @@ export function EntryForm() {
 
                   {cashTarget === 'custody' && cashDir === 'in' && custodyDest === 'category' && (
                     <Field label="بند المصروف" full>
-                      <Combobox options={cats?.data ?? []} value={categoryId} onChange={setCategoryId} placeholder="اختر البند" />
+                      <Combobox options={byRecent(cats?.data ?? [], recent?.categories)} value={categoryId} onChange={setCategoryId} placeholder="اختر البند" />
                       <div style={{ marginTop: 8 }}>
                         <ExpenseCategoriesManager canManage addOnly />
                       </div>
@@ -599,7 +633,7 @@ export function EntryForm() {
                   {(cashTarget === 'warehouse' || cashTarget === 'external') && (
                     <Field label={cashTarget === 'external' ? 'بند المصروف الخارجي (ناولون/تخليص...)' : 'بند مصروف المخزن (تحميل/تخليص...)'} full>
                       <Combobox
-                        options={(cats?.data ?? []).filter((c) => (c.group ?? 'WAREHOUSE') === (cashTarget === 'external' ? 'EXTERNAL' : 'WAREHOUSE'))}
+                        options={byRecent((cats?.data ?? []).filter((c) => (c.group ?? 'WAREHOUSE') === (cashTarget === 'external' ? 'EXTERNAL' : 'WAREHOUSE')), recent?.categories)}
                         value={categoryId} onChange={setCategoryId}
                         placeholder={cashTarget === 'external' ? 'اختر البند' : 'اختياري'}
                       />
@@ -762,7 +796,7 @@ export function EntryForm() {
                   <input value={clientNote} onChange={(e) => setClientNote(e.target.value)} placeholder="من غيرها العميل بيشوف: استلام نقدية" />
                 </Field>
               )}
-            </div>
+            </div>}
             {(type === 'collect' || type === 'unknownCollect') && (
               <div className="fee-row">
                 <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 700, flex: 1 }}>
@@ -772,16 +806,23 @@ export function EntryForm() {
                 {addFee && <MoneyInput value={feeAmount} onChange={setFeeAmount} placeholder="500" style={{ width: 110, minWidth: 0 }} />}
               </div>
             )}
-            <div className="err-text" style={{ padding: '0 16px' }}>{error}</div>
-            {msg && <div style={{ padding: '0 16px', color: 'var(--credit)', fontWeight: 700 }}>{msg}</div>}
-            <div className="toolbar" style={{ padding: 16 }}>
+            {!review && <div className="err-text" style={{ padding: '0 16px' }}>{error}</div>}
+            {msg && <div role="status" style={{ padding: cashStart ? '0 16px 16px' : '0 16px', color: 'var(--credit)', fontWeight: 700 }}>{msg}</div>}
+            {!cashStart && <div className="toolbar" style={{ padding: 16 }}>
               <button className="btn btn-primary entry-submit" onClick={submit} disabled={postEntry.isPending}>تسجيل الحركة</button>
-            </div>
+            </div>}
           </>
         )}
       </div>
 
-      {type === 'cash' && cashTarget === 'warehouse' && user?.isPrimary && <WarehouseSchedulesManager />}
+      {review && (
+        <CashReviewModal
+          title={review.title} amount={review.amount} rows={review.rows} error={error} saving={postEntry.isPending}
+          onConfirm={confirmCash} onEdit={() => { setReview(null); setError(''); }}
+        />
+      )}
+
+      {type === 'cash' && cashPicked && cashTarget === 'warehouse' && user?.isPrimary && <WarehouseSchedulesManager />}
 
       <PendingCollections />
     </>
