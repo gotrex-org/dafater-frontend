@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { JUST_LOGGED_IN, useAuth } from '@/lib/auth';
+import { useAuth } from '@/lib/auth';
 import { useDrafts } from '@/lib/drafts';
 import { useWindows } from '@/lib/windows';
 import { Spinner } from '@/components/common';
@@ -12,33 +12,28 @@ import { OPEN_DAILY_TASKS } from '../open';
 import { TaskSections } from './TaskSections';
 
 /**
- * نافذة البداية: بعد الدخول «مهام معلقة» وأولها المسودات، وبعد تحديث الصفحة
- * المسودات فقط. نافذة واحدة، ولا تظهر فوق نافذة أخرى (blocked).
+ * «مهام معلقة» تفتح بطلب المستخدم فقط (قرار المالك 2026-12-31)، وأولها المسودات. بعد الدخول أو تحديث الصفحة
+ * يظهر سؤال المسودات فقط. نافذة واحدة، ولا تظهر فوق نافذة أخرى (blocked).
  */
 export function StartPanel({ blocked }: { blocked: boolean }) {
   const { user } = useAuth();
   const { overlayOpen } = useWindows();
   const drafts = useDrafts(user?.id);
-  const [loggedIn] = useState(() => sessionStorage.getItem(JUST_LOGGED_IN) === '1');
   const [mode, setMode] = useState<'tasks' | 'drafts' | null>(null);
   // العرض التلقائي مرة واحدة: بعد ظهور الصفحة، وبعد إغلاق أي نافذة فُتحت من إشعار
   const [waiting, setWaiting] = useState(true);
 
-  useEffect(() => { sessionStorage.removeItem(JUST_LOGGED_IN); }, []);
-
   const { data, isLoading, error, refetch } = useDailyTasks();
 
-  const settled = !loggedIn || !!data || !!error;
   useEffect(() => {
-    if (!waiting || blocked || overlayOpen || !settled) return;
+    if (!waiting || blocked || overlayOpen) return;
     // مهلة قصيرة لقراءة المسودات بعد أول عرض
     const t = setTimeout(() => {
       setWaiting(false);
-      if (loggedIn && data && tasksCount(data)) setMode('tasks');
-      else if (drafts.length) setMode('drafts');
+      if (drafts.length) setMode('drafts');
     }, 300);
     return () => clearTimeout(t);
-  }, [waiting, blocked, overlayOpen, settled, loggedIn, data, drafts.length]);
+  }, [waiting, blocked, overlayOpen, drafts.length]);
 
   useEffect(() => {
     const open = () => { setWaiting(false); setMode('tasks'); refetch(); };
