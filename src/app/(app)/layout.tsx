@@ -72,7 +72,7 @@ function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimar
 
   // كشف حساب من إشعار: نافذة فوق الصفحة، فلا يضيع كشف مفتوح
   const openStatement = (uid: string) => openWindow({
-    id: `ledger-${uid}`, title: 'كشف حساب', render: (close) => <LedgerDetailById uid={uid} onBack={close} />,
+    id: `ledger-${uid}`, title: 'كشف حساب', closeOnOutside: true, render: (close) => <LedgerDetailById uid={uid} onBack={close} />,
   });
   useEffect(() => {
     const uid = pathname === '/ledger' ? partyIn(location.search) : null;

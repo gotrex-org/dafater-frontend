@@ -18,13 +18,20 @@ import { WindowedContext, SectionActiveContext } from './windowed';
 // يعني تقدر تفتح كشف حساب، تصغّره، وتفتح كشف حساب تاني جنبه — والاتنين يفضلوا في
 // شريط التابات تحت لحد ما تقفلهم.
 
-interface EditorWin { id: string; title: string; render: (close: () => void) => ReactNode; }
+interface EditorOpts {
+  id?: string;
+  title: string;
+  render: (close: () => void) => ReactNode;
+  /** الضغط خارج النافذة يقفلها. للعرض فقط: نافذة فيها إدخال تفقد ما كُتب. */
+  closeOnOutside?: boolean;
+}
+type EditorWin = EditorOpts & { id: string };
 interface SectionWin { id: string; view: string; title: string; href: string; node: ReactNode; }
 interface SectionSpec { view: string; title: string; href: string; node: ReactNode }
 
 interface WindowsCtx {
   // editors (overlay)
-  open: (opts: { id?: string; title: string; render: (close: () => void) => ReactNode }) => void;
+  open: (opts: EditorOpts) => void;
   close: (id: string) => void;
   // sections (inline)
   /** فتح/الرجوع لقسم حسب قاعدة التابات فوق — ده اللي بيتنادى من النافبار والراوتر. */
@@ -65,13 +72,16 @@ export function WindowsProvider({ children }: { children: ReactNode }) {
   const minRef = useRef(minimizedSectionIds); minRef.current = minimizedSectionIds;
   const editorFgRef = useRef(editorFg); editorFgRef.current = editorFg;
 
+  // الضغطة بدأت خارج النافذة؟ تحديد نص ينتهي خارجها لا يقفلها.
+  const pressedOutside = useRef(false);
+
   // ── editors ──
-  const open = useCallback((opts: { id?: string; title: string; render: (close: () => void) => ReactNode }) => {
+  const open = useCallback((opts: EditorOpts) => {
     const id = opts.id ?? `win_${++_seq}_${Date.now()}`;
     setEditors((list) =>
       list.some((w) => w.id === id)
-        ? list.map((w) => (w.id === id ? { ...w, title: opts.title, render: opts.render } : w))
-        : [...list, { id, title: opts.title, render: opts.render }],
+        ? list.map((w) => (w.id === id ? { ...opts, id } : w))
+        : [...list, { ...opts, id }],
     );
     setEditorFg(id);
   }, []);
@@ -161,7 +171,11 @@ export function WindowsProvider({ children }: { children: ReactNode }) {
 
       {/* Editor overlays — foreground visible, others mounted but hidden */}
       {editors.map((w) => (
-        <div key={w.id} className="draft-overlay" style={{ display: w.id === editorFg ? 'flex' : 'none' }}>
+        <div
+          key={w.id} className="draft-overlay" style={{ display: w.id === editorFg ? 'flex' : 'none' }}
+          onPointerDown={(e) => { pressedOutside.current = e.target === e.currentTarget; }}
+          onClick={(e) => { if (w.closeOnOutside && pressedOutside.current && e.target === e.currentTarget) close(w.id); }}
+        >
           <div className="draft-overlay-inner">
             <div className="win-chrome">
               <span className="win-title">{w.title}</span>
