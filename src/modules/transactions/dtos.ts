@@ -5,8 +5,8 @@ export type CashTarget = 'client' | 'supplier' | 'warehouse' | 'external' | 'goo
 export type GoodsMode = 'invoices' | 'products' | 'count';
 export interface GoodsItem { productId: string; count?: number }
 
-/** آخر ما استخدمه المستخدم في صرف وتوريد النقدية، الأحدث أولاً */
-export interface RecentChoices { targets: string[]; categories: string[] }
+/** آخر ما استخدمه المستخدم في الإدخال اليومي، الأحدث أولاً */
+export interface RecentChoices { targets: string[]; categories: string[]; treasuries: string[] }
 
 export interface PendingCollection {
   id: string;

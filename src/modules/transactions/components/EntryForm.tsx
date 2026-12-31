@@ -6,6 +6,7 @@ import { FreightLinePicker } from './FreightLinePicker';
 import type { FreightLine } from '../dtos';
 import { todayISO, EGP, fmtDate, money } from '@/lib/format';
 import { useAuth } from '@/lib/auth';
+import { goTo } from '@/lib/push';
 import { fieldNavKeyDown } from '@/lib/field-nav';
 import { PageTitle, Field, Combobox, MoneyInput } from '@/components/common';
 import type { DetailRow } from '@/components/common';
@@ -631,7 +632,7 @@ export function EntryForm() {
                   )}
 
                   {(cashTarget === 'warehouse' || cashTarget === 'external') && (
-                    <Field label={cashTarget === 'external' ? 'بند المصروف الخارجي (ناولون/تخليص...)' : 'بند مصروف المخزن (تحميل/تخليص...)'} full>
+                    <Field label={cashTarget === 'external' ? 'بند المصروف الخارجي' : 'بند مصروف المخزن'} full>
                       <Combobox
                         options={byRecent((cats?.data ?? []).filter((c) => (c.group ?? 'WAREHOUSE') === (cashTarget === 'external' ? 'EXTERNAL' : 'WAREHOUSE')), recent?.categories)}
                         value={categoryId} onChange={setCategoryId}
@@ -761,7 +762,7 @@ export function EntryForm() {
               {type !== 'adjust' && type !== 'balanceTransfer' && !(type === 'cash' && cashTarget === 'account')
                 && !(type === 'cash' && cashTarget === 'custody' && cashDir === 'in' && (custodyDest === 'client' || custodyDest === 'category')) && (
                 <Field label={type === 'transfer' ? 'من حساب' : type === 'partyTransfer' ? 'من خزنة' : 'حساب الخزنة'}>
-                  <Combobox options={treasury?.data ?? []} value={treasuryId} onChange={setTreasuryId} placeholder={type === 'partyTransfer' ? 'اختياري…' : undefined} />
+                  <Combobox options={byRecent(treasury?.data ?? [], recent?.treasuries)} value={treasuryId} onChange={setTreasuryId} placeholder={type === 'partyTransfer' ? 'اختياري…' : undefined} />
                 </Field>
               )}
 
@@ -786,9 +787,11 @@ export function EntryForm() {
               </Field>
               {usdMismatch && <div className="err-text" style={{ gridColumn: '1/-1' }}>{usdMismatchMsg}</div>}
               {activeParty && (
-                <div style={{ gridColumn: '1/-1', fontSize: 12.5, fontWeight: 700 }}>
+                // يفتح كشف الحساب في نافذة فوق الصفحة، فتبقى الحركة كما هي
+                <button type="button" className="party-balance" disabled={!can('ledger')} onClick={() => goTo(`/ledger?p=${activeParty.id}`)}>
                   رصيد {activeParty.name} الحالي: <span className={(activeParty.balance ?? 0) >= 0 ? 'deb' : 'cre'}>{money(Math.abs(activeParty.balance ?? 0), activeParty.currency)} {(activeParty.balance ?? 0) >= 0 ? 'عليه' : 'له'}</span>
-                </div>
+                  {can('ledger') && <span className="party-balance-go">فتح كشف الحساب ←</span>}
+                </button>
               )}
               <Field label="البيان" full><input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
               {type === 'collect' && (

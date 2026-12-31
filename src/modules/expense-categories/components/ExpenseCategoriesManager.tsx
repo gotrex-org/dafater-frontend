@@ -15,7 +15,7 @@ const nextActivity = (a?: Activity): Activity => ACTIVITIES[(ACTIVITIES.indexOf(
 
 const selectStyle = { padding: '8px 10px', border: '1.5px solid var(--line)', borderRadius: 8, fontSize: 13 };
 
-// addOnly: إضافة بند جديد فقط، بدون تعديل (التعديل من الإعدادات).
+// addOnly: إضافة بند جديد فقط، بدون تعديل (التعديل من الإعدادات)، ومقفولة حتى يفتحها المستخدم.
 // allowDelete: يسمح بالحذف حتى مع addOnly (شاشة صرف وتوريد النقدية).
 // onlyGroup: يعرض مجموعة واحدة فقط، والبند الجديد يتسجل فيها.
 export function ExpenseCategoriesManager({ canManage, addOnly = false, allowDelete = false, onlyGroup }: {
@@ -25,6 +25,7 @@ export function ExpenseCategoriesManager({ canManage, addOnly = false, allowDele
   const createCategory = useCreateCategory();
   const updateCategory = useUpdateCategory();
   const deleteCategory = useDeleteCategory();
+  const [open, setOpen] = useState(!addOnly);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [group, setGroup] = useState<ExpenseGroup>(onlyGroup ?? 'WAREHOUSE');
@@ -91,8 +92,16 @@ export function ExpenseCategoriesManager({ canManage, addOnly = false, allowDele
     </span>
   );
 
+  const toggle = addOnly && (
+    <button type="button" className="btn btn-ghost btn-sm" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      {open ? '▴' : '▾'} إدارة البنود
+    </button>
+  );
+  if (!open) return toggle;
+
   return (
     <div style={{ marginBottom: 14 }}>
+      {toggle && <div style={{ marginBottom: 10 }}>{toggle}</div>}
       <div style={{ display: 'grid', gap: 10, marginBottom: canManage ? 10 : 0 }}>
         {GROUPS.filter((g) => !onlyGroup || g.key === onlyGroup).map((grp) => {
           const items = rows.filter((c) => (c.group ?? 'WAREHOUSE') === grp.key);

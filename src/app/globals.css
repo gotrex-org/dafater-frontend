@@ -1125,6 +1125,12 @@ header.appbar .userbox .ntf-panel b { color: var(--ink); }
 .push-help-box ol { margin: 0; padding-inline-start: 22px; display: grid; gap: 10px; overflow-y: auto; min-height: 0; }
 .push-help-box .btn { flex-shrink: 0; justify-content: center; }
 
+/* رصيد الطرف في الإدخال اليومي: يفتح كشف حسابه */
+.party-balance { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 700; text-align: start; cursor: pointer; }
+.party-balance:hover { border-color: var(--accent); }
+.party-balance:disabled { padding: 0; border: 0; background: none; cursor: default; }
+.party-balance-go { margin-inline-start: auto; color: var(--accent); }
+
 /* صرف وتوريد نقدية */
 .cash-dirs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 16px; }
 .cash-dir { display: grid; gap: 4px; justify-items: center; padding: 34px 12px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
