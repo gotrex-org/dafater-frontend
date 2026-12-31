@@ -1292,22 +1292,43 @@ header.appbar .userbox .ntf-panel b { color: var(--ink); }
 
 /* ===== أحجام الخط على الشاشة =====
    الجداول 14 والأرقام 15، ولا نص أقل من 12. الطباعة والـ PDF بأحجامهما: المتغيرات ترجع
-   إلى قيمتها، والقواعد تستثني الورق (.pdf-capture و.mf-sheet) بدون رفع أولويتها. */
+   إلى قيمتها، والقواعد تستثني الورق (.pdf-capture و.mf-sheet) بدون رفع أولويتها.
+   هذا هو الحجم «كبير» (الأصل). الاختيار من الإعدادات يضع data-font على html (lib/nav-layout.ts):
+   medium = الأحجام الأساسية أعلى الملف، وsmall = أصغر منها. */
 :root { --f10: 12px; --f11: 12px; --f115: 12px; --f135: 14px; }
 .pdf-capture, .mf-sheet { --f10: 10px; --f11: 11px; --f115: 11.5px; --f135: 13.5px; }
+:root[data-font] { --f10: 10px; --f11: 11px; --f115: 11.5px; --f135: 13.5px; }
 @media print { :root { --f10: 10px; --f11: 11px; --f115: 11.5px; --f135: 13.5px; } }
 @media screen {
-  table:not(:where(.pdf-capture *, .mf-sheet *)),
-  .ledger-scroll table:not(:where(.pdf-capture *)) { font-size: 14px; }
-  thead th:not(:where(.pdf-capture *, .mf-sheet *)) { font-size: 13px; }
-  td.num:not(:where(.pdf-capture *, .mf-sheet *)),
-  td.deb:not(:where(.pdf-capture *, .mf-sheet *)),
-  td.cre:not(:where(.pdf-capture *, .mf-sheet *)) { font-size: 15px; }
+  :where(:root:not([data-font])) table:not(:where(.pdf-capture *, .mf-sheet *)),
+  :where(:root:not([data-font])) .ledger-scroll table:not(:where(.pdf-capture *)) { font-size: 14px; }
+  :where(:root:not([data-font])) thead th:not(:where(.pdf-capture *, .mf-sheet *)) { font-size: 13px; }
+  :where(:root:not([data-font])) td.num:not(:where(.pdf-capture *, .mf-sheet *)),
+  :where(:root:not([data-font])) td.deb:not(:where(.pdf-capture *, .mf-sheet *)),
+  :where(:root:not([data-font])) td.cre:not(:where(.pdf-capture *, .mf-sheet *)) { font-size: 15px; }
 }
 @media screen and (max-width: 640px) {
-  td:not(:where(.pdf-capture *, .mf-sheet *)) { font-size: 14px; }
-  .inv-sheet .tbl-wrap > table td:not(:where(.pdf-capture *)) { font-size: 14px; padding-inline: 4px; }
-  .inv-sheet .tbl-wrap > table th:not(:where(.pdf-capture *)) { font-size: 12.5px; padding-inline: 4px; }
+  :where(:root:not([data-font])) td:not(:where(.pdf-capture *, .mf-sheet *)) { font-size: 14px; }
+  :where(:root:not([data-font])) .inv-sheet .tbl-wrap > table td:not(:where(.pdf-capture *)) { font-size: 14px; padding-inline: 4px; }
+  :where(:root:not([data-font])) .inv-sheet .tbl-wrap > table th:not(:where(.pdf-capture *)) { font-size: 12.5px; padding-inline: 4px; }
+}
+@media screen {
+  :where(:root[data-font=small]) table:not(:where(.pdf-capture *, .mf-sheet *)),
+  :where(:root[data-font=small]) .ledger-scroll table:not(:where(.pdf-capture *)),
+  :where(:root[data-font=small]) td:not(:where(.pdf-capture *, .mf-sheet *)) { font-size: 12px; }
+  :where(:root[data-font=small]) thead th:not(:where(.pdf-capture *, .mf-sheet *)) { font-size: 11px; }
+  :where(:root[data-font=small]) .btn:not(:where(.pdf-capture *, .mf-sheet *)) { font-size: 13px; }
+  :where(:root[data-font=small]) .btn-sm:not(:where(.pdf-capture *, .mf-sheet *)) { font-size: 12px; }
+  :where(:root[data-font=small]) .page-title { font-size: 17px; }
+  :where(:root[data-font=small]) .stat .val:not(:where(.pdf-capture *, .mf-sheet *)) { font-size: 18px; }
+  :where(:root[data-font=small]) .sidenav nav button { font-size: 13.5px; }
+}
+/* خانات الإدخال على الموبايل تبقى كما هي: الأصغر من 16 يكبّر الشاشة عند الكتابة على الآيفون */
+@media screen and (min-width: 641px) {
+  :where(:root[data-font=small]) nav.tabs :is(a, button) { font-size: 12.5px; }
+  :where(:root[data-font=small]) .field :is(input, select, textarea):not(:where(.pdf-capture *, .mf-sheet *)),
+  :where(:root[data-font=small]) .search-input,
+  :where(:root[data-font=small]) .combo > input:not(:where(.pdf-capture *, .mf-sheet *)) { font-size: 13px; }
 }
 
 /* ===== تثبيت عناوين الجداول ===== (lib/stickyHeads.ts) */

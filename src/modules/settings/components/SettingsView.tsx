@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { PageTitle, StatsGrid, StatCard, Field, CollapsibleSection, SegmentedControl } from '@/components/common';
 import { useAuth } from '@/lib/auth';
-import { setNavPlace, useNavLayout, type NavPlace } from '@/lib/nav-layout';
+import { setFontSize, setNavPlace, useFontSize, useNavLayout, type FontSize, type NavPlace } from '@/lib/nav-layout';
 import { useDashboard } from '../../dashboard/hooks';
 import { useConfig, useUpdateConfig } from '../../config/hooks';
 import { UsersManager } from '../../users/components/UsersManager';
@@ -14,6 +14,7 @@ import { ChargeTypesManager } from '../../charge-types/components/ChargeTypesMan
 export function SettingsView() {
   const { user, can } = useAuth();
   const { place } = useNavLayout();
+  const fontSize = useFontSize();
   const { data: dash } = useDashboard();
   const { data: config } = useConfig();
   const updateConfig = useUpdateConfig();
@@ -78,6 +79,12 @@ export function SettingsView() {
             value={place}
             onChange={setNavPlace}
             options={[{ value: 'top', label: 'أعلى الصفحة' }, { value: 'side', label: 'جانب الصفحة' }]}
+          />
+          <b>حجم الخط</b>
+          <SegmentedControl<FontSize>
+            value={fontSize}
+            onChange={setFontSize}
+            options={[{ value: 'small', label: 'صغير' }, { value: 'medium', label: 'متوسط' }, { value: 'large', label: 'كبير' }]}
           />
           <div className="muted" style={{ fontSize: 13 }}>يُطبَّق الاختيار على هذا الجهاز فقط، ولا يغيّر الشكل عند باقي المستخدمين.</div>
         </div>

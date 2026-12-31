@@ -11,10 +11,14 @@ export const metadata: Metadata = {
   icons: { icon: '/icon-192.png', apple: '/icon-192.png' },
 };
 
+// حجم الخط المختار (lib/nav-layout.ts) يُطبَّق قبل أول رسم، فلا يتغير الحجم أمام المستخدم
+const FONT_SCRIPT = `try{var f=localStorage.getItem('dafater-font-size');if(f==='small'||f==='medium')document.documentElement.dataset.font=f}catch(e){}`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl">
+    <html lang="ar" dir="rtl" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: FONT_SCRIPT }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link
