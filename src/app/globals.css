@@ -1155,9 +1155,16 @@ header.appbar .userbox .ntf-panel b { color: var(--ink); }
 .closing > summary::-webkit-details-marker { display: none; }
 .closing > summary::after { content: '▾'; color: var(--ink-soft); }
 .closing[open] > summary::after { transform: rotate(180deg); }
-.closing > summary b { margin-inline-start: auto; font-size: 18px; white-space: nowrap; }
-.closing > summary small { order: 1; flex-basis: 100%; }
+.closing > summary b { white-space: nowrap; }
+.closing > summary > small, .closing-prev { order: 1; flex-basis: 100%; }
 .closing-name { font-size: 17px; font-weight: 700; }
+.closing-now, .closing-prev > span { display: grid; gap: 2px; }
+.closing-now { margin-inline-start: auto; justify-items: end; }
+.closing-now b { font-size: 18px; }
+.closing-prev { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 4px 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.closing-now small, .closing-prev small { color: var(--ink-soft); }
+.closing-prev small.cre { color: var(--credit); font-weight: 700; }
+.closing-prev small.deb { color: var(--debit); font-weight: 700; }
 .closing-body { display: grid; gap: 14px; margin-top: 14px; }
 .closing-card { padding: 16px; display: grid; gap: 14px; }
 .closing-card h3, .closing-card p { margin: 0; }
