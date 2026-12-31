@@ -7,7 +7,7 @@ export { StatCard, StatsGrid } from './Stat';
 export { SegmentedControl } from './SegmentedControl';
 export type { SegmentOption } from './SegmentedControl';
 export { SearchInput } from './SearchInput';
-export { Field } from './Field';
+export { Field, CellField } from './Field';
 export { EmptyState } from './EmptyState';
 export { Spinner } from './Spinner';
 export { Combobox, withAdded, withCurrent } from './Combobox';

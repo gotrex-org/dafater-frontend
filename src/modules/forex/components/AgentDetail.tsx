@@ -139,7 +139,7 @@ export function AgentDetail({ agentUid, onBack, initialMode }: { agentUid: strin
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(130px,1fr))', gap: 10, marginBottom: 20 }}>
         {[['إجمالي استلم', EGP(egpInTotal), 'cre'], ['إجمالي ورّد', EGP(egpOutTotal), 'deb'], ['المتبقّي عنده', EGP(Math.abs(balance)), balance > 0 ? 'deb' : 'cre']].map(([l, v, cls]) => (
           <div key={l} className="card" style={{ padding: '12px 16px', textAlign: 'center' }}>
-            <div className="muted" style={{ fontSize: 11 }}>{l}</div>
+            <div className="muted" style={{ fontSize: 'var(--f11)' }}>{l}</div>
             <div className={`num ${cls}`} style={{ fontWeight: 800, fontSize: 15 }}>{v}</div>
           </div>
         ))}

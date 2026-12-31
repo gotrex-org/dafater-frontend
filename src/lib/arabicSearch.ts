@@ -41,3 +41,7 @@ export function normalizeAr(s: string): string {
     .trim()
     .toLowerCase();
 }
+
+/** هل النص يطابق المكتوب بقواعد البحث العربي؟ البحث الفارغ يطابق الكل. */
+export const matchesAr = (text: string | null | undefined, query: string): boolean =>
+  !query.trim() || wordMatchScore(text ?? '', query) !== null;

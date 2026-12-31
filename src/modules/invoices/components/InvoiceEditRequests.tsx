@@ -12,9 +12,9 @@ const kindLabel = (k: 'SALE' | 'PURCHASE') => (k === 'SALE' ? 'فاتورة بي
  * تعديلات الفواتير من غير المالك: قايمة بالمعلّق، ولكل تعديل الفاتورة الحالية جنب
  * التعديل المطلوب، وزرار موافقة (يتطبّق) أو رفض (يتمسح والفاتورة تفضل زي ما هي).
  */
-export function InvoiceEditRequests() {
+export function InvoiceEditRequests({ initialId = null }: { initialId?: string | null }) {
   const { data, isLoading } = useInvoiceEditRequests();
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(initialId);
 
   if (isLoading || !data) return <Spinner />;
   if (openId) return <EditDetail id={openId} onBack={() => setOpenId(null)} />;

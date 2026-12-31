@@ -1,5 +1,6 @@
 'use client';
 
+import { matchesAr } from '@/lib/arabicSearch';
 import { useState } from 'react';
 import { EGP } from '@/lib/format';
 import { SearchInput, MoneyInput } from '@/components/common';
@@ -139,7 +140,7 @@ function MergeBar({ picked, onToggle, onDone }: { picked: Product[]; onToggle: (
         <label key={p.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '3px 0', cursor: 'pointer' }}>
           <input type="radio" name="merge-target" checked={targetId === p.id} onChange={() => setTargetId(p.id)} />
           <span style={{ fontWeight: targetId === p.id ? 700 : 400 }}>{p.name}</span>
-          {targetId === p.id && <span className="pill" style={{ fontSize: 11 }}>يبقى</span>}
+          {targetId === p.id && <span className="pill" style={{ fontSize: 'var(--f11)' }}>يبقى</span>}
           <button
             className="btn btn-ghost btn-sm"
             style={{ marginInlineStart: 'auto' }}
@@ -188,7 +189,7 @@ export function ProductsManager() {
 
   const all: Product[] = data?.data ?? [];
   const filtered = all
-    .filter((p) => !search.trim() || p.name.includes(search.trim()))
+    .filter((p) => matchesAr(p.name, search))
     .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
   const picked = selected.map((id) => all.find((p) => p.id === id)).filter((p): p is Product => !!p);
   // الخدمي مايتدمجش مع المخزني — أول صنف معلّم بيحدد النوع

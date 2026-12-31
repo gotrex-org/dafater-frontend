@@ -54,16 +54,16 @@ export function TrucksTable(
               <tr key={t.id} onClick={() => onOpen(t.id)} style={{ cursor: 'pointer' }}>
                 <td>
                   <b>{truckTitle(t)}</b>
-                  <div className="muted" style={{ fontSize: 11 }}>
+                  <div className="muted" style={{ fontSize: 'var(--f11)' }}>
                     فاتورة شراء #{t.invoiceNo} — {t.supplierName}
                   </div>
                   {!!t.priceDiffs.length && (
-                    <div style={{ fontSize: 11, color: 'var(--gold)', fontWeight: 700 }}>
+                    <div style={{ fontSize: 'var(--f11)', color: 'var(--gold)', fontWeight: 700 }}>
                       فرق سعر شراء عن الفاتورة السابقة
                     </div>
                   )}
                   {!t.computable && (
-                    <div style={{ fontSize: 11, color: 'var(--debit)', fontWeight: 700 }}>غير محسوبة</div>
+                    <div style={{ fontSize: 'var(--f11)', color: 'var(--debit)', fontWeight: 700 }}>غير محسوبة</div>
                   )}
                 </td>
                 <td>{fmtDate(t.date)}</td>
@@ -71,7 +71,7 @@ export function TrucksTable(
                 <td className="num">{t.computable ? `${t.percent}%` : '—'}</td>
                 <td className="num">
                   {QTY(t.soldQty)} من {QTY(t.qty)}
-                  {t.leftQty > 0 && <div className="muted" style={{ fontSize: 11 }}>المتبقي {QTY(t.leftQty)}</div>}
+                  {t.leftQty > 0 && <div className="muted" style={{ fontSize: 'var(--f11)' }}>المتبقي {QTY(t.leftQty)}</div>}
                 </td>
                 <td className="num" style={{ color: tone(t.profit) }}>{signed(t.profit)}</td>
                 <td className="num" style={{ color: tone(t.share), fontWeight: 700 }}>{signed(t.share)}</td>
@@ -301,13 +301,13 @@ export function TruckDetailModal(
                         <tr key={i} style={s.countedElsewhere ? { opacity: 0.55 } : undefined}>
                           <td>
                             #{s.invoiceNo}
-                            {s.countedElsewhere && <div className="muted" style={{ fontSize: 11 }}>محسوبة في «فواتير بيع (الطريقة السابقة)»</div>}
+                            {s.countedElsewhere && <div className="muted" style={{ fontSize: 'var(--f11)' }}>محسوبة في «فواتير بيع (الطريقة السابقة)»</div>}
                           </td>
                           <td>{fmtDate(s.date)}</td>
                           <td>{s.clientName || '—'}</td>
                           <td>
                             {s.productName}
-                            {s.splitNote && <div className="muted" style={{ fontSize: 11 }}>{s.splitNote}</div>}
+                            {s.splitNote && <div className="muted" style={{ fontSize: 'var(--f11)' }}>{s.splitNote}</div>}
                           </td>
                           <td className="num">{QTY(s.qty)}</td>
                           <td className="num">{s.salePrice === null ? '—' : EGP(s.salePrice)}</td>

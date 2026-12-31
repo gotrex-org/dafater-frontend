@@ -5,9 +5,12 @@ import { setToken } from './api';
 import { authApi } from '@/modules/auth/api';
 import type { AuthUser } from './types';
 import { rememberTarget } from './push';
+import { enterApp, leaveApp } from './drafts';
 
 const USER_KEY = 'dafater-user';
 const TOKEN_KEY = 'dafater-token';
+/** دخول جديد وليس تحديثاً للصفحة: تفتح لوحة «المطلوب منك اليوم» مرة واحدة */
+export const JUST_LOGGED_IN = 'dafater-just-logged-in';
 // آخر حركة فعلية للمستخدم (ماوس/كيبورد) — محفوظة برة الصفحة عشان العداد يكمل لو
 // اللابتوب نام أو البراوزر اتقفل. نفس مدة الخمول على السيرفر (SESSION_IDLE_MINUTES).
 const ACTIVITY_KEY = 'dafater-last-activity';
@@ -22,6 +25,7 @@ const idleExpired = () => Date.now() - lastActivity() > IDLE_MS;
 // مسح الدخول من البراوزر وفتح صفحة الدخول من جديد بالكامل (مش تنقّل جوه التطبيق)،
 // فما يفضلش أي حاجة من المستخدم السابق في الذاكرة، وزرار الرجوع ما يرجّعهاش.
 function clearAndGoToLogin() {
+  leaveApp(); // حفظ مسودات الفواتير والكشوف المفتوحة قبل إعادة التحميل
   setToken(null);
   localStorage.removeItem(USER_KEY);
   localStorage.removeItem(ACTIVITY_KEY);
@@ -77,9 +81,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = async (username: string, password: string) => {
     const res = await authApi.login({ username, password });
+    enterApp();
     setToken(res.token);
     markActivity();
     localStorage.setItem(USER_KEY, JSON.stringify(res.user));
+    sessionStorage.setItem(JUST_LOGGED_IN, '1');
     setUser(res.user);
   };
 
@@ -126,7 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const onStorage = (e: StorageEvent) => {
       if (e.key !== TOKEN_KEY) return;
       if (!e.newValue) clearAndGoToLogin();
-      else location.reload();
+      else { leaveApp(); location.reload(); }
     };
 
     if (!lastActivity()) markActivity();

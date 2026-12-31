@@ -24,7 +24,7 @@ function AgentCard({ agent, onClick, onDelete, onTransfer, canAdmin }: {
         )}
       </div>
       <div style={{ marginTop: 10 }}>
-        <div className="muted" style={{ fontSize: 11 }}>المتبقّي</div>
+        <div className="muted" style={{ fontSize: 'var(--f11)' }}>المتبقّي</div>
         <div className="num" style={{ fontWeight: 800, fontSize: 18, color: bal > 0 ? 'var(--debit)' : 'var(--credit)' }}>{EGP(Math.abs(bal))}</div>
       </div>
       <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>

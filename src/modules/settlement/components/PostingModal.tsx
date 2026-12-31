@@ -71,14 +71,14 @@ export function PostingModal({ partner, id, onClose }: { partner: Partner; id: s
                         <td style={WRAP}><b>{v.productName}</b></td>
                         <td style={WRAP}>
                           {docLabel(v.kind, v.invoiceNo)}
-                          <div className="muted" style={{ fontSize: 11 }}>{fmtDate(v.date)} — {v.supplierName || '—'}</div>
+                          <div className="muted" style={{ fontSize: 'var(--f11)' }}>{fmtDate(v.date)} — {v.supplierName || '—'}</div>
                         </td>
                         <td className="num" style={NUM}>{QTY(v.qty)}</td>
                         {isAdmin && <td className="num" style={NUM}>{v.unitPrice == null ? '—' : EGP(v.unitPrice)}</td>}
                         {isAdmin && (
                           <td className="num" style={NUM}>
                             {v.rate != null ? EGP(v.rate) : v.percent != null ? `${v.percent}%` : '—'}
-                            {v.rate != null && <div className="muted" style={{ fontSize: 11 }}>للوحدة</div>}
+                            {v.rate != null && <div className="muted" style={{ fontSize: 'var(--f11)' }}>للوحدة</div>}
                           </td>
                         )}
                         <td className="num" style={NUM}><b>{EGP(v.amount ?? 0)}</b></td>
@@ -92,7 +92,7 @@ export function PostingModal({ partner, id, onClose }: { partner: Partner; id: s
                         <td style={WRAP}><b>شحن — {shippingTitle(v)}</b></td>
                         <td style={WRAP}>
                           كشف #{v.no}
-                          <div className="muted" style={{ fontSize: 11 }}>{fmtDate(v.date)} — {v.clientName || '—'}</div>
+                          <div className="muted" style={{ fontSize: 'var(--f11)' }}>{fmtDate(v.date)} — {v.clientName || '—'}</div>
                         </td>
                         <td className="num" style={NUM}>—</td>
                         {isAdmin && <td className="num" style={NUM}>—</td>}

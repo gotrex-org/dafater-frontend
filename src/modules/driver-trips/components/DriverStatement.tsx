@@ -117,10 +117,10 @@ export function DriverStatement({ driverName, onBack, currentTripId }: {
                       <td>{t.clientName}</td>
                       <td>
                         {[t.vehicleLabel, t.vehicleNo].filter(Boolean).join(' — ') || '—'}
-                        {t.trailerNo && <div className="muted" style={{ fontSize: 11.5 }}>مقطورة {t.trailerNo}</div>}
+                        {t.trailerNo && <div className="muted" style={{ fontSize: 'var(--f115)' }}>مقطورة {t.trailerNo}</div>}
                       </td>
-                      <td>{t.manifest ? `#${t.manifest.no}` : <span className="mt-status st-unlinked" style={{ fontSize: 11 }}>غير مربوط</span>}</td>
-                      <td>{doc ?? <span className="mt-status st-unlinked" style={{ fontSize: 11 }}>غير مربوطة</span>}</td>
+                      <td>{t.manifest ? `#${t.manifest.no}` : <span className="mt-status st-unlinked" style={{ fontSize: 'var(--f11)' }}>غير مربوط</span>}</td>
+                      <td>{doc ?? <span className="mt-status st-unlinked" style={{ fontSize: 'var(--f11)' }}>غير مربوطة</span>}</td>
                       <td className="num">{EGP(t.agreedFreight)}</td>
                       <td className="num cre">{EGP(t.totalFreightPaid ?? 0)}</td>
                       <td className={`num ${(t.remainingFreight ?? 0) > 0 ? 'deb' : ''}`}>{EGP(t.remainingFreight ?? 0)}</td>

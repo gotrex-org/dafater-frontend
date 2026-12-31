@@ -84,7 +84,7 @@ export function ExpenseCategoriesManager({ canManage, addOnly = false, allowDele
         >🚛</button>
       ) : c.vehicleLink ? <span title="يُربط بعربية" style={{ fontSize: 12 }}>🚛</span> : null}
       {editable && (
-        <button type="button" className="btn btn-ghost btn-sm" style={{ padding: '0 2px', fontSize: 11 }} onClick={() => patch(c, { group: c.group === 'EXTERNAL' ? 'WAREHOUSE' : 'EXTERNAL', addsToGoods: c.addsToGoods })} disabled={updateCategory.isPending} title="نقل إلى المجموعة الأخرى">⇄</button>
+        <button type="button" className="btn btn-ghost btn-sm" style={{ padding: '0 2px', fontSize: 'var(--f11)' }} onClick={() => patch(c, { group: c.group === 'EXTERNAL' ? 'WAREHOUSE' : 'EXTERNAL', addsToGoods: c.addsToGoods })} disabled={updateCategory.isPending} title="نقل إلى المجموعة الأخرى">⇄</button>
       )}
       {deletable && (
         <button type="button" className="btn btn-ghost btn-sm" style={{ padding: '0 2px', fontSize: 12, color: 'var(--debit)' }} onClick={() => remove(c.id, c.name)} disabled={deleteCategory.isPending} title="حذف البند">×</button>

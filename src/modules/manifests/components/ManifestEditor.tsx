@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { todayISO, fmtDate } from '@/lib/format';
-import { useNavigationGuard } from '@/lib/useNavigationGuard';
+import { useDraft } from '@/lib/useDraft';
+import { useFormErrors } from '@/lib/useFormErrors';
+import type { StoredDraft } from '@/lib/drafts';
 import { fieldNavKeyDown } from '@/lib/field-nav';
-import { PageTitle, Field, Combobox, MoneyInput, PlateInput, parsePlate, buildPlate } from '@/components/common';
+import { PageTitle, Field, CellField, MoneyInput, PlateInput, parsePlate, buildPlate } from '@/components/common';
 import { VEHICLE_SOURCE_LABEL, type VehicleSource } from '../dtos';
 import { ProductCombobox } from '../../products/components/ProductCombobox';
 import { PartyCombobox } from '../../invoices/components/PartyCombobox';
@@ -21,6 +23,7 @@ import { DriverCombo } from '../../drivers/components/DriverCombo';
 import { useAddClearanceExpense, useClearanceAgents } from '../../clearance/hooks';
 import { useAuth } from '@/lib/auth';
 import { ManifestCostsFields, useManifestCosts } from './ManifestCosts';
+import { manifestBase, manifestToState, newCosts, type ManifestDraftState } from '../draftTypes';
 import type { Manifest, ManifestItem } from '../dtos';
 import type { Party } from '../../parties/dtos';
 import type { DriverTrip } from '../../driver-trips/dtos';
@@ -41,27 +44,28 @@ interface Props {
   manifest?: Manifest;
   /** ربط من تاب «الفاتورة»: المحرر يفتح والمستند مختار وأصنافه نازلة، ولا يُحفظ شيء قبل «حفظ التعديلات» */
   linkTo?: { id: string; type: 'invoice' | 'deal' };
+  /** إكمال مسودة محفوظة. مسودة تعديل يأتي معها `manifest` من السيرفر */
+  initialDraft?: StoredDraft<ManifestDraftState>;
 }
 
-export function ManifestEditor({ onClose, onCreated, initial, manifest, linkTo }: Props) {
+export function ManifestEditor({ onClose, onCreated, initial, manifest, linkTo, initialDraft }: Props) {
   const isEdit = !!manifest;
+  // قيم الفتح: المسودة، وإلا الكشف نفسه، وإلا كشف جديد (بما جاء من الفاتورة)
+  const [d] = useState<ManifestDraftState | undefined>(() => initialDraft?.data ?? (manifest ? manifestToState(manifest) : undefined));
   const createManifest = useCreateManifest();
   const updateManifest = useUpdateManifest();
   const { data: products } = useAllProducts();
   const { data: parties } = useAllParties('CLIENT');
 
-  const vehParsed = parsePlate(manifest?.vehicleNo);
-  const trlParsed = parsePlate(manifest?.trailerNo);
-
-  const [no, setNo] = useState(manifest?.no ?? '');
-  const [date, setDate] = useState(manifest?.date?.slice(0, 10) ?? todayISO());
-  const [clientName, setClientName] = useState(manifest?.clientName ?? initial?.clientName ?? '');
+  const [no, setNo] = useState(d?.no ?? '');
+  const [noAuto, setNoAuto] = useState(d?.noAuto ?? true);
+  const [date, setDate] = useState(d?.date ?? todayISO());
+  const [clientName, setClientName] = useState(d?.clientName ?? initial?.clientName ?? '');
   // الفاتورة المرتبطة — منها بتظهر العربية كتاب جوّه الفاتورة.
   // المستند المربوط: فاتورة أو عملية بيع خارجي، بقيمة واحدة في الاختيار ('inv:uid' / 'deal:uid').
   const [link, setLink] = useState(() => {
-    const inv = manifest?.invoice?.id ?? initial?.invoiceId;
-    const deal = manifest?.deal?.id ?? initial?.dealId;
-    return inv ? `inv:${inv}` : deal ? `deal:${deal}` : '';
+    if (d) return d.link;
+    return initial?.invoiceId ? `inv:${initial.invoiceId}` : initial?.dealId ? `deal:${initial.dealId}` : '';
   });
   const invoiceId = link.startsWith('inv:') ? link.slice(4) : '';
   const dealId = link.startsWith('deal:') ? link.slice(5) : '';
@@ -78,8 +82,12 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest, linkTo }
   // Auto-fill manifest number when clientName is set/changed (create mode only)
   useEffect(() => {
     if (!clientName.trim() || isEdit) return;
-    manifestsApi.nextNo(clientName.trim()).then(({ no: n }) => setNo(n)).catch(() => {});
-  }, [clientName, isEdit]);
+    // رقم كتبه المستخدم في مسودة لا يُستبدل ما دام العميل نفسه
+    if (d && !d.noAuto && d.clientName === clientName) return;
+    let stale = false;
+    manifestsApi.nextNo(clientName.trim()).then(({ no: n }) => { if (!stale) { setNo(n); setNoAuto(true); } }).catch(() => {});
+    return () => { stale = true; };
+  }, [clientName, isEdit, d]);
   // partyId is only used to drive the combobox selection; clientName is the stored value.
   // الاختيار المعروض مشتق من clientName مش محسوب مرة واحدة عند الفتح — قبل كده لو قايمة
   // العملاء لسه ما حملتش، اسم العميل كان بيظهر فاضي في التعديل. واسم مش في القايمة
@@ -91,32 +99,32 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest, linkTo }
     ? [...parties!.data, { id: SAVED_CLIENT, name: clientName } as Party]
     : parties?.data ?? [];
   const clientValue = partyId || matchedClient?.id || (savedClientOnly ? SAVED_CLIENT : '');
-  const [driverName, setDriverName] = useState(manifest?.driverName ?? '');
-  const [driverNID, setDriverNID] = useState(manifest?.driverNID ?? '');
-  const [driverPhone, setDriverPhone] = useState(manifest?.driverPhone ?? '');
-  const [vehL, setVehL] = useState(vehParsed.letters);
-  const [vehNumbers, setVehNumbers] = useState(vehParsed.numbers);
+  const [driverName, setDriverName] = useState(d?.driverName ?? '');
+  const [driverNID, setDriverNID] = useState(d?.driverNID ?? '');
+  const [driverPhone, setDriverPhone] = useState(d?.driverPhone ?? '');
+  const [vehL, setVehL] = useState(d?.vehL ?? ['', '', '']);
+  const [vehNumbers, setVehNumbers] = useState(d?.vehNumbers ?? '');
   // مسمّى العربية (عربية الزيتون / عربية ديدي) — بيتخزّن على الكشف والرحلة،
   // وبيظهر في بيان «عطلة عربية» على كشف حساب العميل
-  const [vehicleLabel, setVehicleLabel] = useState(manifest?.vehicleLabel ?? '');
-  const [trlL, setTrlL] = useState(trlParsed.letters);
-  const [trlNumbers, setTrlNumbers] = useState(trlParsed.numbers);
-  const [note, setNote] = useState(manifest?.note ?? initial?.note ?? '');
+  const [vehicleLabel, setVehicleLabel] = useState(d?.vehicleLabel ?? '');
+  const [trlL, setTrlL] = useState(d?.trlL ?? ['', '', '']);
+  const [trlNumbers, setTrlNumbers] = useState(d?.trlNumbers ?? '');
+  const [note, setNote] = useState(d?.note ?? initial?.note ?? '');
   const [items, setItems] = useState<ManifestItem[]>(
-    manifest?.items.length
-      ? manifest.items.map((it) => ({ name: it.name, qty: it.qty }))
+    d?.items.length
+      ? d.items
       : initial?.items?.length
         ? initial.items.map((it) => ({ name: it.name, qty: it.qty }))
         : [blankItem()],
   );
   const [error, setError] = useState('');
-  const costs = useManifestCosts({ manifest, invoiceId, dealId, load: items.reduce((s, it) => s + (it.name.trim() ? Number(it.qty) || 0 : 0), 0) });
+  const costs = useManifestCosts({ initial: d?.costs ?? newCosts(), manifestId: manifest?.id, invoiceId, dealId, load: items.reduce((s, it) => s + (it.name.trim() ? Number(it.qty) || 0 : 0), 0) });
   const [saved, setSaved] = useState<Manifest | null>(null);
   const [makeDriverTrip, setMakeDriverTrip] = useState(false);
   // مصدر العربية: من عندنا (وساعتها السلسلة بتكمل — كشف سائق وتخليص وجمارك)
   // ولا مكتب شحن تابع للعميل (اسم المكتب بس).
-  const [vehicleSource, setVehicleSource] = useState<VehicleSource>(manifest?.vehicleSource ?? 'OURS');
-  const [shippingOffice, setShippingOffice] = useState(manifest?.shippingOffice ?? '');
+  const [vehicleSource, setVehicleSource] = useState<VehicleSource>(d?.vehicleSource ?? 'OURS');
+  const [shippingOffice, setShippingOffice] = useState(d?.shippingOffice ?? '');
   const isOurs = vehicleSource === 'OURS';
   // الجمرك والتخليص وانت بتكتب الكشف (عربيتنا بس، وفي الكشف الجديد) — بيترحّل على حساب
   // مكتب التخليص بعد حفظ الكشف، زي «+ جمرك وتخليص» في تكاليف الشحن بالظبط.
@@ -124,10 +132,10 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest, linkTo }
   const canCustoms = can('clearance.expense') || can('manifests.shipping');
   const { data: clearanceAgents } = useClearanceAgents();
   const addCustoms = useAddClearanceExpense();
-  const [customsOn, setCustomsOn] = useState(false);
-  const [customsAgent, setCustomsAgent] = useState('');
-  const [customsAmount, setCustomsAmount] = useState('');
-  const [customsNote, setCustomsNote] = useState('');
+  const [customsOn, setCustomsOn] = useState(d?.customsOn ?? false);
+  const [customsAgent, setCustomsAgent] = useState(d?.customsAgent ?? '');
+  const [customsAmount, setCustomsAmount] = useState(d?.customsAmount ?? '');
+  const [customsNote, setCustomsNote] = useState(d?.customsNote ?? '');
   const withCustoms = !isEdit && isOurs && canCustoms && customsOn && !!Number(customsAmount);
 
   // اختيار الفاتورة (أو البيع الخارجي) المرتبطة بينزّل أصنافها في الكشف تلقائياً — الصنف المكرر
@@ -186,22 +194,48 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest, linkTo }
   const setItem = (i: number, patch: Partial<ManifestItem>) =>
     setItems((its) => its.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
 
-  const isDirty = isEdit || !!clientName || !!driverName || items.some((it) => !!(it.name || it.qty));
-  useNavigationGuard(isDirty);
-  const handleClose = () => {
-    if (isDirty && !window.confirm('في بيانات لم تُحفظ — هل تريد المغادرة بدون حفظ؟')) return;
-    onClose();
-  };
+  const buildDraft = (): ManifestDraftState => ({
+    no, noAuto, date, clientName, link, driverName, driverNID, driverPhone, vehL, vehNumbers, vehicleLabel, trlL, trlNumbers,
+    note, items, vehicleSource, shippingOffice, customsOn, customsAgent, customsAmount, customsNote, costs: costs.state,
+  });
+  const draftData = buildDraft();
+  const draft = useDraft<ManifestDraftState>({
+    type: 'manifest',
+    restored: initialDraft,
+    refId: manifest?.id,
+    base: manifest && manifestBase(manifest),
+    title: isEdit ? `تعديل كشف رقم ${manifest!.no}` : 'كشف عربية',
+    party: clientName,
+    data: draftData,
+    // بدون الرقم التلقائي والسطور الفارغة
+    signature: JSON.stringify({ ...draftData, no: noAuto ? '' : no, noAuto: false, items: items.filter((it) => it.name.trim() || it.qty) }),
+  });
+  const handleClose = () => draft.confirmClose(onClose);
+
+  // قيمة كل خانة عليها تحقق، بنفس مفاتيح save()
+  const fe = useFormErrors({
+    clientName, customsAgent, customsAmount, ...costs.values,
+    ...Object.fromEntries(items.flatMap((it, i) => [[`name${i}`, `${items.length}|${it.name}`], [`qty${i}`, `${items.length}|${it.name}|${it.qty}`]])),
+  });
 
   const save = () => {
     setError('');
     const goods = items.filter((it) => it.name.trim() && it.qty > 0);
-    if (!clientName.trim()) return setError('اكتب اسم العميل');
-    if (goods.length === 0) return setError('أضف صنفًا واحدًا على الأقل');
-    if (withCustoms && !customsAgent) return setError('اختر مكتب التخليص للجمرك');
-
-    const costsError = costs.validate();
-    if (costsError) return setError(costsError);
+    const checks: Record<string, string | false> = {
+      clientName: !clientName.trim() && 'اختر العميل',
+      ...costs.checks(),
+      customsAgent: withCustoms && !customsAgent && 'اختر مكتب التخليص',
+      customsAmount: !isEdit && isOurs && canCustoms && customsOn && !!clearanceAgents?.length && !Number(customsAmount) && 'اكتب مبلغ الجمرك، أو ألغِ إضافة الجمرك',
+    };
+    items.forEach((it, i) => {
+      if (!it.name.trim() && it.qty > 0) checks[`name${i}`] = 'اكتب اسم الصنف';
+      if (it.name.trim() && !(it.qty > 0)) checks[`qty${i}`] = 'اكتب الكمية';
+    });
+    if (!goods.length && !Object.keys(checks).some((k) => /^(name|qty)\d/.test(k))) {
+      if (items.length) checks.name0 = 'أضف صنفاً واحداً على الأقل';
+      else setError('أضف صنفاً واحداً على الأقل');
+    }
+    if (!fe.check(checks) || !goods.length) return;
 
     const payload = {
       ...costs.payload(),
@@ -224,20 +258,21 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest, linkTo }
       // سلسلة فاضية = فك الربط بالفاتورة (الباك بيفهمها كده) — عشان كده بنبعتها دايمًا.
       updateManifest.mutate(
         { id: manifest!.id, dto: { ...payload, invoiceId, dealId } },
-        { onSuccess: onCreated, onError: (e: any) => setError(e.message) },
+        { onSuccess: (m) => { draft.finish(); onCreated(m); }, onError: (e: any) => setError(e.message) },
       );
     } else {
       createManifest.mutate(
         { ...payload, no: no.trim() || undefined, invoiceId: invoiceId || undefined, dealId: dealId || undefined },
         {
           onSuccess: (m) => {
+            draft.finish();
             if (!withCustoms) return setSaved(m);
             addCustoms.mutate(
               { manifestId: m.id, agentId: customsAgent, date, amount: Number(customsAmount), note: customsNote.trim() || undefined },
               {
                 onSuccess: () => setSaved(m),
                 onError: (e: any) => {
-                  window.alert(`الكشف اتحفظ، لكن الجمرك ما اتسجّلش: ${e?.message || 'خطأ'}
+                  window.alert(`تم حفظ الكشف، ولم يُسجَّل الجمرك: ${e?.message || 'خطأ'}
 سجّله من «تكاليف الشحن» في الكشف.`);
                   setSaved(m);
                 },
@@ -294,7 +329,7 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest, linkTo }
         title={isEdit ? `تعديل كشف رقم ${manifest?.no}` : 'كشف استلام جديد'}
         subtitle={isEdit ? undefined : 'كشف مستقل لاستلام وتوصيل البضاعة — غير مرتبط بفاتورة'}
       />
-      <div className="card" onKeyDown={fieldNavKeyDown}>
+      <div className="card" onKeyDown={fieldNavKeyDown} ref={fe.root}>
         {/* mf-form = ٣ أعمدة على الشاشات العريضة — الفورم فيه حقول قصيرة كتير
             (أرقام ولوحات وتواريخ) فعمودين كانوا بيسيبوا فراغ ويطوّلوا الفورم. */}
         <div className="form-grid mf-form">
@@ -304,7 +339,7 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest, linkTo }
             <Field label="رقم الكشف" className="fld-beige">
               <input
                 value={no}
-                onChange={(e) => setNo(e.target.value)}
+                onChange={(e) => { setNo(e.target.value); setNoAuto(false); }}
                 placeholder=""
                 title="رقم تلقائي — يمكن تغييره"
                 className="num-fit"
@@ -316,7 +351,7 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest, linkTo }
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </Field>
           <div className="form-sec">بيانات الكشف</div>
-          <Field label="اسم العميل" full className="fld-beige">
+          <Field label="اسم العميل" full className="fld-beige" error={fe.at('clientName')}>
             <PartyCombobox
               parties={clientOptions}
               value={clientValue}
@@ -421,21 +456,21 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest, linkTo }
           <Field label="رقم المقطورة (٣ حروف / أرقام)">
             <PlateInput letters={trlL} numbers={trlNumbers} onLettersChange={setTrlL} onNumbersChange={setTrlNumbers} numRef={trlNumRef} />
           </Field>
-          <ManifestCostsFields c={costs} />
+          <ManifestCostsFields c={costs} errorAt={fe.at} />
           {!isEdit && isOurs && canCustoms && (
             <>
               <div className="form-sec">الجمرك والتخليص</div>
               <Field label="إضافة جمرك" full>
                 <label className="check-inline">
                   <input type="checkbox" checked={customsOn} onChange={(e) => setCustomsOn(e.target.checked)} />
-                  أضف جمرك وتخليص على العربية دي (يترحّل على حساب مكتب التخليص، أو المورد المربوط بيه)
+                  إضافة جمرك وتخليص على هذه العربية (يُرحَّل على حساب مكتب التخليص، أو المورد المرتبط به)
                 </label>
               </Field>
               {customsOn && (!(clearanceAgents ?? []).length ? (
                 <div className="muted" style={{ fontSize: 13, gridColumn: '1 / -1' }}>لا توجد مكاتب تخليص. أضف مكتباً من صفحة «مكاتب التخليص» أولاً.</div>
               ) : (
                 <>
-                  <Field label="مكتب التخليص">
+                  <Field label="مكتب التخليص" error={fe.at('customsAgent')}>
                     <select
                       value={customsAgent} onChange={(e) => setCustomsAgent(e.target.value)}
                       style={{ width: '100%', padding: '11px 12px', border: '1.5px solid var(--line)', borderRadius: 10, background: '#fff' }}
@@ -444,13 +479,13 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest, linkTo }
                       {(clearanceAgents ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                     </select>
                   </Field>
-                  <Field label="مبلغ الجمرك"><MoneyInput value={customsAmount} onChange={setCustomsAmount} placeholder="0.00" /></Field>
+                  <Field label="مبلغ الجمرك" error={fe.at('customsAmount')}><MoneyInput value={customsAmount} onChange={setCustomsAmount} placeholder="0.00" /></Field>
                   <Field label="بيان الجمرك (اختياري)"><input value={customsNote} onChange={(e) => setCustomsNote(e.target.value)} /></Field>
                   {(() => {
                     const sup = (clearanceAgents ?? []).find((a) => a.id === customsAgent)?.supplier;
                     return customsAgent ? (
                       <div className="muted" style={{ fontSize: 12.5, gridColumn: '1 / -1' }}>
-                        {sup ? <>المكتب مربوط بالمورد <b>{sup.name}</b> — المبلغ هيترحّل على حساب المورد.</> : 'المبلغ هيترحّل على حساب مكتب التخليص.'}
+                        {sup ? <>المكتب مرتبط بالمورد <b>{sup.name}</b>. يُرحَّل المبلغ على حساب المورد.</> : 'يُرحَّل المبلغ على حساب مكتب التخليص.'}
                       </div>
                     ) : null;
                   })()}
@@ -469,14 +504,16 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest, linkTo }
               {items.map((it, i) => (
                 <tr key={`${itemsVer}-${i}`}>
                   <td style={{ minWidth: 240 }}>
-                    <ProductCombobox
-                      products={products?.data ?? []}
-                      value={it.name}
-                      onChange={(name) => setItem(i, { name })}
-                      freeText
-                    />
+                    <CellField error={fe.at(`name${i}`)}>
+                      <ProductCombobox
+                        products={products?.data ?? []}
+                        value={it.name}
+                        onChange={(name) => setItem(i, { name })}
+                        freeText
+                      />
+                    </CellField>
                   </td>
-                  <td><MoneyInput value={String(it.qty || '')} onChange={(v) => setItem(i, { qty: Number(v) || 0 })} placeholder="0" style={{ width: 90 }} /></td>
+                  <td><CellField error={fe.at(`qty${i}`)}><MoneyInput value={String(it.qty || '')} onChange={(v) => setItem(i, { qty: Number(v) || 0 })} placeholder="0" style={{ width: 90 }} /></CellField></td>
                   <td><button className="btn btn-danger btn-sm" onClick={() => setItems((its) => its.filter((_, idx) => idx !== i))}>×</button></td>
                 </tr>
               ))}
@@ -487,7 +524,7 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest, linkTo }
           <button className="btn btn-ghost btn-sm" onClick={() => setItems((its) => [...its, blankItem()])}>+ إضافة صنف</button>
         </div>
 
-        <div className="err-text" style={{ padding: '0 16px' }}>{error}</div>
+        <div className="err-text" role="alert" style={{ padding: '0 16px' }}>{error}</div>
         <div className="toolbar" style={{ padding: 16 }}>
           <button className="btn btn-primary" onClick={save} disabled={isPending || loadingDocItems}>
             {isPending ? '...' : isEdit ? 'حفظ التعديلات' : 'حفظ الكشف'}

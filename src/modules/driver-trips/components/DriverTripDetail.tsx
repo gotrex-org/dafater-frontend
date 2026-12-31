@@ -378,7 +378,7 @@ export function DriverTripDetail({ trip, onBack }: Props) {
                   <span style={{ display: 'inline-flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
                     {trip.manifest
                       ? <button className="tp-doc" onClick={() => setOpenRec({ entity: 'manifests', uid: trip.manifest!.uid })}>#{trip.manifest.no}</button>
-                      : <span className="mt-status st-unlinked" style={{ fontSize: 11 }}>غير مربوط</span>}
+                      : <span className="mt-status st-unlinked" style={{ fontSize: 'var(--f11)' }}>غير مربوط</span>}
                     <button className="tp-small no-print" onClick={() => { setLinking((v) => !v); setLinkErr(''); }}>{linking ? 'إلغاء' : trip.manifest ? 'تغيير' : 'ربط'}</button>
                   </span>
                 ))}
@@ -386,7 +386,7 @@ export function DriverTripDetail({ trip, onBack }: Props) {
                   <span style={{ display: 'inline-flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
                     {doc
                       ? <button className="tp-doc" onClick={() => setOpenRec({ entity: doc.entity, uid: doc.uid })}>{doc.label}</button>
-                      : <span className="mt-status st-unlinked" style={{ fontSize: 11 }}>غير مربوطة</span>}
+                      : <span className="mt-status st-unlinked" style={{ fontSize: 'var(--f11)' }}>غير مربوطة</span>}
                     <button className="tp-small no-print" onClick={() => setPickingInvoice((v) => !v)}>{pickingInvoice ? 'إلغاء' : doc ? 'تغيير' : 'ربط'}</button>
                   </span>
                 ))}
@@ -444,7 +444,7 @@ export function DriverTripDetail({ trip, onBack }: Props) {
                   ))}
                 </select>
                 {linkableManifests.length === 0 && (
-                  <div className="muted" style={{ fontSize: 11.5, marginTop: 4 }}>لا توجد كشوفات متاحة لـ {trip.clientName}. كشوفات مكتب الشحن ليس لها رحلة سائق.</div>
+                  <div className="muted" style={{ fontSize: 'var(--f115)', marginTop: 4 }}>لا توجد كشوفات متاحة لـ {trip.clientName}. كشوفات مكتب الشحن ليس لها رحلة سائق.</div>
                 )}
                 {linkErr && <div className="err-text" style={{ fontSize: 12 }}>{linkErr}</div>}
               </div>

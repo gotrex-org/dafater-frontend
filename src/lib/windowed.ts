@@ -3,10 +3,9 @@
 import { createContext, useContext } from 'react';
 
 // True while a component is being rendered inside a minimizable window (see
-// WindowsProvider). Editors read this to suppress their "unsaved data — leave?"
-// navigation guard: a windowed editor is *meant* to survive navigation (it stays
-// mounted at the app root and can be minimized), so blocking navigation would defeat
-// the whole point — nothing is lost by leaving.
+// WindowsProvider). Editors read this to skip the "leave?" question when moving between
+// sections: a windowed editor stays mounted, so nothing is lost by leaving. Closing the
+// window (closeGuard.ts) and reloading the page still ask.
 export const WindowedContext = createContext(false);
 export const useWindowed = () => useContext(WindowedContext);
 

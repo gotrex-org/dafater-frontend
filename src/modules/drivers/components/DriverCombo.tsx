@@ -1,5 +1,6 @@
 'use client';
 
+import { matchesAr } from '@/lib/arabicSearch';
 import { useState } from 'react';
 import { useDrivers } from '../hooks';
 import type { Driver } from '../dtos';
@@ -21,7 +22,7 @@ export function DriverCombo({
   const [hi, setHi] = useState(0);
 
   const q = value.trim().toLowerCase();
-  const matches = q ? drivers.filter((d) => d.name.toLowerCase().includes(q)).slice(0, 8) : [];
+  const matches = q ? drivers.filter((d) => matchesAr(d.name, q)).slice(0, 8) : [];
 
   const pick = (d: Driver) => { onChange(d.name); onSelect(d); setOpen(false); };
 
@@ -39,7 +40,7 @@ export function DriverCombo({
         value={value}
         placeholder={placeholder}
         onChange={(e) => { onChange(e.target.value); setOpen(true); setHi(0); }}
-        onFocus={() => setOpen(true)}
+        onFocus={(e) => { if (!e.target.dataset.quiet) setOpen(true); }}
         onBlur={() => setTimeout(() => setOpen(false), 120)}
         onKeyDown={onKeyDown}
       />
@@ -54,7 +55,7 @@ export function DriverCombo({
             >
               <span>{d.name}</span>
               {(d.vehicleNo || d.phone) && (
-                <span className="muted" style={{ fontSize: 11, marginInlineStart: 8 }}>
+                <span className="muted" style={{ fontSize: 'var(--f11)', marginInlineStart: 8 }}>
                   {[d.vehicleNo, d.phone].filter(Boolean).join(' · ')}
                 </span>
               )}

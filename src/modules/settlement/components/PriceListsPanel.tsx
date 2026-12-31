@@ -242,7 +242,7 @@ function PriceListForm(
         </Field>
       </div>
       {lockDates && (
-        <div className="muted" style={{ fontSize: 11, marginTop: -4 }}>
+        <div className="muted" style={{ fontSize: 'var(--f11)', marginTop: -4 }}>
           تعديل تواريخ الفترة للمالك فقط.
         </div>
       )}
@@ -289,7 +289,7 @@ function PriceListForm(
                           style={{ maxWidth: 130 }}
                         />
                         {p && p.lastPurchasePrice === null && p.lastPurchaseCurrency === 'USD' && (
-                          <div className="muted" style={{ fontSize: 10 }}>
+                          <div className="muted" style={{ fontSize: 'var(--f10)' }}>
                             آخر شراء بالدولار بدون سعر صرف. اكتب السعر بالجنيه
                           </div>
                         )}

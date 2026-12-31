@@ -93,7 +93,7 @@ export function StockAdjustment({ warehouseId }: { warehouseId: string }) {
       cell: (r) => user?.admin ? (
         <button
           className="btn btn-danger btn-sm"
-          style={{ fontSize: 11, padding: '2px 8px' }}
+          style={{ fontSize: 'var(--f11)', padding: '2px 8px' }}
           disabled={deletingId === r.id}
           onClick={(e) => { e.stopPropagation(); removeAdj(r); }}
         >{deletingId === r.id ? '...' : 'حذف'}</button>

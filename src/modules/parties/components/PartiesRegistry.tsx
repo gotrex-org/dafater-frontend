@@ -1,5 +1,6 @@
 'use client';
 
+import { matchesAr } from '@/lib/arabicSearch';
 import { useEffect, useState } from 'react';
 import { EGP, money } from '@/lib/format';
 import { useTableState } from '@/lib/useTableState';
@@ -20,18 +21,18 @@ function LinkPanel({ party, canManage, otherRole }: { party: Party; canManage: b
 
   if (!canManage) {
     if (!linked) return null;
-    return <span className="pill muted" style={{ fontSize: 11, marginInlineStart: 8 }}>مرتبط بـ {linked.name}</span>;
+    return <span className="pill muted" style={{ fontSize: 'var(--f11)', marginInlineStart: 8 }}>مرتبط بـ {linked.name}</span>;
   }
 
   if (linked) {
     return (
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginInlineStart: 8 }}>
-        <span className="pill" style={{ fontSize: 11, background: 'var(--accent-soft, #e8f0fe)', color: 'var(--accent, #1a56db)' }}>
+        <span className="pill" style={{ fontSize: 'var(--f11)', background: 'var(--accent-soft, #e8f0fe)', color: 'var(--accent, #1a56db)' }}>
           🔗 {linked.name}
         </span>
         <button
           className="btn btn-ghost btn-sm"
-          style={{ fontSize: 11, padding: '2px 8px' }}
+          style={{ fontSize: 'var(--f11)', padding: '2px 8px' }}
           onClick={() => { if (confirm(`فك الربط مع "${linked.name}"؟`)) unlinkMut.mutate(party.id, { onError: (e: any) => alert(e.message) }); }}
           disabled={unlinkMut.isPending}
         >
@@ -43,7 +44,7 @@ function LinkPanel({ party, canManage, otherRole }: { party: Party; canManage: b
 
   if (!show) {
     return (
-      <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '2px 8px', marginInlineStart: 8 }} onClick={() => setShow(true)}>
+      <button className="btn btn-ghost btn-sm" style={{ fontSize: 'var(--f11)', padding: '2px 8px', marginInlineStart: 8 }} onClick={() => setShow(true)}>
         + ربط
       </button>
     );
@@ -63,7 +64,7 @@ function LinkPanel({ party, canManage, otherRole }: { party: Party; canManage: b
       </select>
       <button
         className="btn btn-primary btn-sm"
-        style={{ fontSize: 11, padding: '4px 10px' }}
+        style={{ fontSize: 'var(--f11)', padding: '4px 10px' }}
         disabled={!selectedUid || linkMut.isPending}
         onClick={() => {
           setErr('');
@@ -75,10 +76,10 @@ function LinkPanel({ party, canManage, otherRole }: { party: Party; canManage: b
       >
         ربط
       </button>
-      <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '4px 8px' }} onClick={() => { setShow(false); setErr(''); }}>
+      <button className="btn btn-ghost btn-sm" style={{ fontSize: 'var(--f11)', padding: '4px 8px' }} onClick={() => { setShow(false); setErr(''); }}>
         إلغاء
       </button>
-      {err && <span className="err-text" style={{ fontSize: 11 }}>{err}</span>}
+      {err && <span className="err-text" style={{ fontSize: 'var(--f11)' }}>{err}</span>}
     </span>
   );
 }
@@ -189,7 +190,7 @@ export function PartiesRegistry() {
 
   const all = data?.data ?? [];
   const filtered = all
-    .filter((p) => !search.trim() || p.name.includes(search.trim()))
+    .filter((p) => matchesAr(p.name, search))
     .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
 
   const total = filtered.length;

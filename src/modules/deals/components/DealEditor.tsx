@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { money, EGP, todayISO } from '@/lib/format';
 import { useNavigationGuard } from '@/lib/useNavigationGuard';
+import { useChanged } from '@/lib/useDraft';
 import { fieldNavKeyDown } from '@/lib/field-nav';
 import { PageTitle, Field, Combobox, MoneyInput, withCurrent } from '@/components/common';
 import { useAllParties } from '../../parties/hooks';
@@ -139,12 +140,9 @@ export function DealEditor({ onClose, initialDeal }: { onClose: () => void; init
   // المورد الدولاري يتسعّر من دفعات الوكيل، فلا يُعرف ربح الأصناف وقت الكتابة.
   const buyTotalEgp = supplierIsUSD ? null : buyTotal;
 
-  const isDirty = isEdit || !!(clientId || supplierId || lines.some((l) => !!(l.productId || l.qty || l.buyPrice || l.sellPrice)) || charges.some((c) => !!(c.chargeTypeId && c.price)));
-  useNavigationGuard(isDirty);
-  const handleClose = () => {
-    if (isDirty && !window.confirm('توجد بيانات لم تُحفظ. هل تريد المغادرة بدون حفظ؟')) return;
-    onClose();
-  };
+  const changed = useChanged(JSON.stringify([date, clientId, supplierId, treasuryId, paidIn, paidOut, note, nawlon, lines, charges]));
+  const confirmClose = useNavigationGuard(changed && !saved);
+  const handleClose = () => confirmClose(onClose);
 
   const save = () => {
     setError('');
@@ -248,7 +246,7 @@ export function DealEditor({ onClose, initialDeal }: { onClose: () => void; init
             <Field label="رقم العملية">
               <input value={no} readOnly placeholder="" title="رقم تلقائي يظهر بعد اختيار العميل"
                 style={{ fontWeight: 700, textAlign: 'center', width: `${Math.max((no?.length || 0) + 2, 4)}ch` }} />
-              {!clientId && <div className="muted" style={{ fontSize: 11, marginTop: 3 }}>تلقائي بعد اختيار العميل</div>}
+              {!clientId && <div className="muted" style={{ fontSize: 'var(--f11)', marginTop: 3 }}>تلقائي بعد اختيار العميل</div>}
             </Field>
           )}
           <Field label="التاريخ"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={{ width: 'fit-content', maxWidth: '100%' }} /></Field>
@@ -310,7 +308,7 @@ export function DealEditor({ onClose, initialDeal }: { onClose: () => void; init
                             <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                               <span style={{ minWidth: 42, fontWeight: 700 }}>ناولون</span>
                               <MoneyInput value={l.freight} onChange={(v) => setLine(i, { freight: v })} placeholder="مبلغ" style={{ width: 78 }} />
-                              <span className="muted" style={{ fontSize: 11 }}>من خزنة</span>
+                              <span className="muted" style={{ fontSize: 'var(--f11)' }}>من خزنة</span>
                               <div style={{ width: 104 }}><Combobox options={treasuryOptions} value={l.freightTreasuryId} onChange={(id) => setLine(i, { freightTreasuryId: id })} placeholder="اختر الخزنة" /></div>
                               <input value={l.freightNote} onChange={(e) => setLine(i, { freightNote: e.target.value })} placeholder="بيان" style={{ ...inputStyle, width: 120 }} />
                               <button className="btn btn-ghost btn-sm" style={{ marginInlineStart: 'auto', color: 'var(--debit)' }} onClick={() => setLine(i, { showFreight: false, freight: '', freightTreasuryId: '', freightNote: '' })}>×</button>
@@ -320,7 +318,7 @@ export function DealEditor({ onClose, initialDeal }: { onClose: () => void; init
                             <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                               <span style={{ minWidth: 42, fontWeight: 700 }}>شاي</span>
                               <MoneyInput value={l.tea} onChange={(v) => setLine(i, { tea: v })} placeholder="مبلغ" style={{ width: 78 }} />
-                              <span className="muted" style={{ fontSize: 11 }}>من خزنة</span>
+                              <span className="muted" style={{ fontSize: 'var(--f11)' }}>من خزنة</span>
                               <div style={{ width: 104 }}><Combobox options={treasuryOptions} value={l.teaTreasuryId} onChange={(id) => setLine(i, { teaTreasuryId: id })} placeholder="اختر الخزنة" /></div>
                               <input value={l.teaNote} onChange={(e) => setLine(i, { teaNote: e.target.value })} placeholder="بيان" style={{ ...inputStyle, width: 120 }} />
                               <button className="btn btn-ghost btn-sm" style={{ marginInlineStart: 'auto', color: 'var(--debit)' }} onClick={() => setLine(i, { showTea: false, tea: '', teaTreasuryId: '', teaNote: '' })}>×</button>
@@ -338,7 +336,7 @@ export function DealEditor({ onClose, initialDeal }: { onClose: () => void; init
                             </div>
                           )}
                           {extras > 0 && num(l.qty) > 0 && !supplierIsUSD && (
-                            <div className="muted" style={{ fontSize: 11.5 }}>صافي سعر الوحدة عليك: <b>{EGP(num(l.buyPrice) + extras / num(l.qty))}</b></div>
+                            <div className="muted" style={{ fontSize: 'var(--f115)' }}>صافي سعر الوحدة عليك: <b>{EGP(num(l.buyPrice) + extras / num(l.qty))}</b></div>
                           )}
                         </div>
                       )}
@@ -388,7 +386,7 @@ export function DealEditor({ onClose, initialDeal }: { onClose: () => void; init
         <div style={{ margin: '4px 16px 14px', padding: 10, borderRadius: 10, background: 'var(--line-soft)', border: '1px solid var(--line)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
             <b style={{ fontSize: 13 }}>🚛 بنود الشحن</b>
-            <span className="muted" style={{ fontSize: 11.5 }}>لا تؤثر على المخزون</span>
+            <span className="muted" style={{ fontSize: 'var(--f115)' }}>لا تؤثر على المخزون</span>
             <span style={{ marginInlineStart: 'auto', display: 'flex', gap: 4, flexWrap: 'wrap' }}>
               {(chargeTypes ?? []).map((ct) => (
                 <button key={ct.id} type="button" className="btn btn-ghost btn-sm" style={{ fontSize: 12 }}
@@ -449,7 +447,7 @@ export function DealEditor({ onClose, initialDeal }: { onClose: () => void; init
           {isEdit && !!initialDeal?.nawlon && (
             <Field label="ناولون العملية (مسجل سابقاً)">
               <MoneyInput value={nawlon} onChange={setNawlon} placeholder="0.00" />
-              <div className="muted" style={{ fontSize: 11, marginTop: 3 }}>يمكن نقله إلى جدول بنود الشحن وتصفير هذا الحقل</div>
+              <div className="muted" style={{ fontSize: 'var(--f11)', marginTop: 3 }}>يمكن نقله إلى جدول بنود الشحن وتصفير هذا الحقل</div>
             </Field>
           )}
         </div>

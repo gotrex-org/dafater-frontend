@@ -1,5 +1,6 @@
 'use client';
 
+import { matchesAr } from '@/lib/arabicSearch';
 import { useEffect, useRef, useState } from 'react';
 import { NewProductModal } from './NewProductModal';
 import { useCreateProduct } from '../hooks';
@@ -68,7 +69,7 @@ export function ProductCombobox({
   }, [value, products]);
 
   const q = query.trim().toLowerCase();
-  const matches = (q ? products.filter((p) => p.name.toLowerCase().includes(q)) : products).slice(0, 100);
+  const matches = (q ? products.filter((p) => matchesAr(p.name, q)) : products).slice(0, 100);
   const exactProduct = q ? products.find((p) => p.name.toLowerCase() === q) : undefined;
   const canCreate = !!q && !exactProduct && allowCreate;
 
@@ -140,7 +141,7 @@ export function ProductCombobox({
         value={query}
         placeholder={placeholder}
         onChange={(e) => onInput(e.target.value)}
-        onFocus={() => setOpen(true)}
+        onFocus={(e) => { if (!e.target.dataset.quiet) setOpen(true); }}
         onBlur={onBlur}
         onKeyDown={onKeyDown}
       />

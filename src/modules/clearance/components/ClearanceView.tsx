@@ -143,8 +143,8 @@ export function ClearanceView() {
                 >
                   <td style={{ opacity: a.hidden ? 0.6 : 1 }}>
                     <b>{a.name}</b>
-                    {a.hidden && <span className="pill" style={{ marginInlineStart: 6, fontSize: 11 }}>مؤرشف</span>}
-                    {a.supplier && <div className="muted" style={{ fontSize: 11.5 }}>يُرحَّل على حساب المورد {a.supplier.name}</div>}
+                    {a.hidden && <span className="pill" style={{ marginInlineStart: 6, fontSize: 'var(--f11)' }}>مؤرشف</span>}
+                    {a.supplier && <div className="muted" style={{ fontSize: 'var(--f115)' }}>يُرحَّل على حساب المورد {a.supplier.name}</div>}
                   </td>
                   <td className="num" style={{ fontWeight: 800, color: a.due > 0 ? 'var(--debit)' : undefined }}>
                     {EGP(Math.abs(a.due))} {a.due < 0 ? '(مدفوع زيادة)' : ''}
@@ -316,7 +316,7 @@ function MovementsTable({ rows, showOffice, withBalance, onEdit, emptyText = 'ل
               <td>
                 {k === 'cashPay'
                   ? <span className="muted" style={{ fontSize: 12 }}>دفعة (ضمن تخليص نقدي)</span>
-                  : k ? <span className="pill" style={{ fontSize: 11.5 }}>{KIND_LABEL[k]}</span>
+                  : k ? <span className="pill" style={{ fontSize: 'var(--f115)' }}>{KIND_LABEL[k]}</span>
                   : <span className="muted" style={{ fontSize: 12 }}>{m.type}</span>}
               </td>
               <td>
@@ -328,7 +328,7 @@ function MovementsTable({ rows, showOffice, withBalance, onEdit, emptyText = 'ل
               {showOffice && (
                 <td>
                   {(m.clearanceAgent ?? m.party)?.name ?? '—'}
-                  {m.party?.role === 'SUPPLIER' && <div className="muted" style={{ fontSize: 11.5 }}>حساب المورد {m.party.name}</div>}
+                  {m.party?.role === 'SUPPLIER' && <div className="muted" style={{ fontSize: 'var(--f115)' }}>حساب المورد {m.party.name}</div>}
                 </td>
               )}
               <td className="muted">

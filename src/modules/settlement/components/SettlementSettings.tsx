@@ -140,14 +140,14 @@ export function SettlementSettings({ partner }: { partner: Partner }) {
             onChange={setSupplierId}
             placeholder="اختر المورد"
           />
-          <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+          <div className="muted" style={{ fontSize: 'var(--f11)', marginTop: 6 }}>
             الحساب على أصناف هذا المورد فقط، وسعر الشراء من قوائم أسعاره.
           </div>
         </Toggle>
 
         {/* تصفية الشحن: عربيات بمبلغ نقدي لكل عربية زي الأصناف — مع أي طريقة */}
         <Toggle on={useShipping} onChange={setUseShipping} label="تصفية شحن (مبلغ لكل عربية)">
-          <div className="muted" style={{ fontSize: 11 }}>
+          <div className="muted" style={{ fontSize: 'var(--f11)' }}>
             زي الأصناف: تُختار العربيات من «اختيار عربيات الشحن»، ويكتب المالك المبلغ لكل عربية، ثم تُرحّل
             لكشف حساب {who}. المبلغ يتخصم من صافي الأرباح والخسائر.
           </div>
@@ -157,7 +157,7 @@ export function SettlementSettings({ partner }: { partner: Partner }) {
         {basis === 'CAPITAL' && (
           <Toggle on={useCarton} onChange={setUseCarton} label="مصروف التشغيل للكرتونة">
             <MoneyInput value={carton} onChange={setCarton} placeholder="0.00" />
-            <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+            <div className="muted" style={{ fontSize: 'var(--f11)', marginTop: 6 }}>
               يُخصم من ربح الفاتورة بعدد الكراتين، في المكسب والخسارة.
             </div>
           </Toggle>

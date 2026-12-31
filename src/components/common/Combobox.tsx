@@ -95,7 +95,7 @@ export function Combobox({
         value={query}
         placeholder={placeholder}
         onChange={(e) => onInput(e.target.value)}
-        onFocus={(e) => { setFocused(true); setOpen(true); setSearching(false); e.target.select(); }}
+        onFocus={(e) => { setFocused(true); if (!e.target.dataset.quiet) setOpen(true); setSearching(false); e.target.select(); }}
         onClick={(e) => { setOpen(true); setSearching(false); (e.target as HTMLInputElement).select(); }}
         onBlur={() => { setFocused(false); setTimeout(() => setOpen(false), 120); }}
         onKeyDown={onKeyDown}

@@ -4,35 +4,36 @@ import { useState } from 'react';
 import { EGP, QTY } from '@/lib/format';
 import { Field, MoneyInput } from '@/components/common';
 import { useShiftPreview } from '../hooks';
-import type { Manifest, ManifestCosts, ShiftMode } from '../dtos';
-
-const DEFAULT_LOADING = '5000';
+import type { ManifestCosts, ShiftMode } from '../dtos';
+import type { CostsState } from '../draftTypes';
 
 /**
  * تحميل وشفتنة العربية في كشفها. الشفتنة «تلقائي» تتبع بند الفاتورة (الحساب من الـ API، ويتحدّث لو
  * الفاتورة اتعدّلت)، وأي تعديل على العدد يخليها يدوي. كشف قديم لم يُختر له شيء لا يتغيّر.
  */
-export function useManifestCosts({ manifest, invoiceId, dealId, load }: { manifest?: Manifest; invoiceId: string; dealId: string; load: number }) {
-  const [loading, setLoading] = useState<boolean | null>(manifest?.loadingAmount == null ? null : manifest.loadingAmount > 0);
-  const [loadingAmount, setLoadingAmount] = useState(manifest?.loadingAmount ? String(manifest.loadingAmount) : DEFAULT_LOADING);
-  const [mode, setMode] = useState<ShiftMode | null>(manifest ? manifest.shiftMode ?? null : 'AUTO');
-  const [cartons, setCartons] = useState(manifest?.shiftCartons ? String(manifest.shiftCartons) : '');
+export function useManifestCosts({ initial, manifestId, invoiceId, dealId, load }: { initial: CostsState; manifestId?: string; invoiceId: string; dealId: string; load: number }) {
+  const [loading, setLoading] = useState(initial.loading);
+  const [loadingAmount, setLoadingAmount] = useState(initial.loadingAmount);
+  const [mode, setMode] = useState<ShiftMode | null>(initial.mode);
+  const [cartons, setCartons] = useState(initial.cartons);
   // null = لم يُكتب، فيظهر آخر سعر
-  const [price, setPrice] = useState<string | null>(manifest?.shiftPrice != null ? String(manifest.shiftPrice) : null);
-  const [labor, setLabor] = useState<string | null>(manifest?.shiftLabor != null ? String(manifest.shiftLabor) : null);
-  const { data: preview, isFetching, error } = useShiftPreview({ invoiceId, dealId, manifestId: manifest?.id, load });
+  const [price, setPrice] = useState(initial.price);
+  const [labor, setLabor] = useState(initial.labor);
+  const { data: preview, isFetching, error } = useShiftPreview({ invoiceId, dealId, manifestId, load });
 
   const count = mode === 'MANUAL' ? Number(cartons) || 0 : mode === 'AUTO' ? preview?.cartons ?? 0 : 0;
   const priceText = price ?? (preview ? String(preview.price) : '');
   const laborText = labor ?? (preview ? String(preview.labor) : '');
 
-  const validate = (): string | null => {
-    if (!manifest && loading === null) return 'اختر تحميل العربية: نعم أو لا';
-    if (loading && !(Number(loadingAmount) > 0)) return 'اكتب مبلغ التحميل';
-    if (mode === 'MANUAL' && !(count > 0)) return 'اكتب عدد كراتين الشفتنة';
-    if (count > 0 && !(Number(priceText) > 0)) return 'اكتب سعر الكرتونة';
-    return null;
-  };
+  const checks = () => ({
+    loading: !manifestId && loading === null && 'اختر تحميل العربية: نعم أو لا',
+    loadingAmount: loading === true && !(Number(loadingAmount) > 0) && 'اكتب مبلغ التحميل',
+    cartons: mode === 'MANUAL' && !(count > 0) && 'اكتب عدد كراتين الشفتنة',
+    cartonPrice: count > 0 && !(Number(priceText) > 0) && 'اكتب سعر الكرتونة',
+  });
+  /** قيم خانات checks، ليختفي الخطأ عند تعديل خانته */
+  const values = { loading, loadingAmount, cartons: `${mode}|${count}`, cartonPrice: priceText };
+  const state: CostsState = { loading, loadingAmount, mode, cartons, price, labor };
   const payload = (): ManifestCosts => ({
     ...(loading === null ? {} : { loadingAmount: loading ? Number(loadingAmount) : 0 }),
     ...(mode === null ? {} : {
@@ -44,7 +45,7 @@ export function useManifestCosts({ manifest, invoiceId, dealId, load }: { manife
 
   return {
     loading, setLoading, loadingAmount, setLoadingAmount, mode, setMode, cartons, setCartons,
-    priceText, setPrice, laborText, setLabor, preview, isFetching, error, count, load, validate, payload,
+    priceText, setPrice, laborText, setLabor, preview, isFetching, error, count, load, checks, values, state, payload,
     /** اختيار فاتورة على كشف قديم: الشفتنة تتبعها */
     followDoc: () => setMode((m) => m ?? 'AUTO'),
   };
@@ -59,7 +60,7 @@ function YesNo({ value, onChange }: { value: boolean | null; onChange: (v: boole
   );
 }
 
-export function ManifestCostsFields({ c }: { c: ReturnType<typeof useManifestCosts> }) {
+export function ManifestCostsFields({ c, errorAt }: { c: ReturnType<typeof useManifestCosts>; errorAt: (key: string) => string | undefined }) {
   const p = c.preview;
   const shifting = c.mode === null ? null : c.mode === 'NONE' ? false : c.mode === 'MANUAL' ? true : (c.isFetching && !p ? null : c.count > 0);
   const cartonsCost = c.count * (Number(c.priceText) || 0);
@@ -78,22 +79,22 @@ export function ManifestCostsFields({ c }: { c: ReturnType<typeof useManifestCos
   return (
     <>
       <div className="form-sec">التحميل والشفتنة</div>
-      <Field label="تحميل العربية"><YesNo value={c.loading} onChange={c.setLoading} /></Field>
+      <Field label="تحميل العربية" error={errorAt('loading')}><YesNo value={c.loading} onChange={c.setLoading} /></Field>
       {c.loading && (
-        <Field label="مبلغ التحميل (رصيد للعمالة)"><MoneyInput value={c.loadingAmount} onChange={c.setLoadingAmount} placeholder="0.00" /></Field>
+        <Field label="مبلغ التحميل (رصيد للعمالة)" error={errorAt('loadingAmount')}><MoneyInput value={c.loadingAmount} onChange={c.setLoadingAmount} placeholder="0.00" /></Field>
       )}
       <Field label="شفتنة" full><YesNo value={shifting} onChange={pickShifting} /></Field>
       {c.error && <div className="err-text" style={muted}>تعذر تحميل شفتنة الفاتورة</div>}
       {shifting && (
         <>
-          <Field label={c.mode === 'AUTO' ? 'عدد الكراتين (من الفاتورة)' : 'عدد الكراتين'}>
+          <Field label={c.mode === 'AUTO' ? 'عدد الكراتين (من الفاتورة)' : 'عدد الكراتين'} error={errorAt('cartons')}>
             <MoneyInput
               value={c.mode === 'AUTO' ? String(c.count || '') : c.cartons}
               onChange={(v) => { c.setCartons(v); c.setMode('MANUAL'); }}
               placeholder="0"
             />
           </Field>
-          <Field label="سعر الكرتونة"><MoneyInput value={c.priceText} onChange={c.setPrice} placeholder="0.00" /></Field>
+          <Field label="سعر الكرتونة" error={errorAt('cartonPrice')}><MoneyInput value={c.priceText} onChange={c.setPrice} placeholder="0.00" /></Field>
           <Field label="عمالة الكرتونة"><MoneyInput value={c.laborText} onChange={c.setLabor} placeholder="0.00" /></Field>
           {c.mode === 'MANUAL' && p && p.cartons > 0 && p.cartons !== c.count && (
             <div className="muted" style={muted}>

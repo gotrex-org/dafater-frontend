@@ -3,8 +3,9 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { money, EGP, fmtDate, todayISO } from '@/lib/format';
 import { downloadElementAsPdf, printElementOnePage } from '@/lib/pdf';
+import { WhatsAppStatement } from './WhatsAppStatement';
 import { replaceAmountInNote } from '@/lib/noteAmount';
-import { normalizeAr } from '@/lib/arabicSearch';
+import { matchesAr, normalizeAr } from '@/lib/arabicSearch';
 import { PageTitle, DataTable, SegmentedControl, Spinner, Combobox, Field, MoneyInput, type Column } from '@/components/common';
 import { useAuth } from '@/lib/auth';
 import { useSectionActive } from '@/lib/windowed';
@@ -75,7 +76,7 @@ function LedgerTab() {
   const filtered = all.filter((p) => {
     // ledgerPartyIds = قائمة إخفاء: الأطراف اللي فيها ماتظهرش.
     if (isRestricted && restrictedIds.includes(p.id)) return false;
-    return p.name.includes(search.trim());
+    return matchesAr(p.name, search);
   });
   const sorted = [...filtered].sort((a, b) => {
     if (sort === 'balance') return Math.abs(b.balance ?? 0) - Math.abs(a.balance ?? 0);
@@ -340,6 +341,12 @@ function LedgerDetail({ party, onBack }: { party: Party; onBack: () => void }) {
   const fxBalance = (egp: number | undefined, usd: number) =>
     `${hasUnpriced ? '≈ ' : ''}${EGP(egp ?? 0)} ج.م (${money(usd, 'USD')})`;
 
+  const waMessage = [
+    `كشف حساب: ${party.name}`,
+    from || to ? `الفترة: ${[from && `من ${fmtDate(from)}`, to && `إلى ${fmtDate(to)}`].filter(Boolean).join(' ')}` : 'الفترة: من بداية التعامل',
+    `الرصيد${(data?.balance ?? 0) > 0 ? ' المستحق عليكم' : (data?.balance ?? 0) < 0 ? ' المستحق لكم' : ''}: ${money(Math.abs(data?.balance ?? 0), cur)}`,
+  ].join('\n');
+
   // rows with an expandable item breakdown, and a single show-all / hide-all toggle
   const detailRowIds = visibleRows.filter((r) => detailLines(r).length).map((r) => r.id);
   const allExpanded = detailRowIds.length > 0 && detailRowIds.every((id) => expanded.has(id));
@@ -360,6 +367,7 @@ function LedgerDetail({ party, onBack }: { party: Party; onBack: () => void }) {
         {(from || to) && <button className="btn btn-ghost btn-sm" onClick={() => { setFrom(''); setTo(''); }}>كل الفترة</button>}
         <div style={{ flex: 1 }} />
         {data && <button className="btn btn-ghost btn-sm sp" onClick={() => sheetRef.current && downloadElementAsPdf(sheetRef.current, `كشف-حساب-${party.name}`)}>⬇ تحميل PDF</button>}
+        {data && <WhatsAppStatement sheet={() => sheetRef.current} filename={`كشف-حساب-${party.name}`} phone={party.phone} message={waMessage} />}
         {data && <button className="btn btn-primary btn-sm" onClick={() => sheetRef.current && printElementOnePage(sheetRef.current, `كشف-حساب-${party.name}`)}>🖨 طباعة</button>}
       </div>
 
@@ -463,14 +471,14 @@ function LedgerDetail({ party, onBack }: { party: Party; onBack: () => void }) {
                           {r.manifestDate ? (
                             <span>
                               {fmtDate(r.manifestDate)}
-                              {r.manifestNo && <span className="muted" style={{ fontSize: 11, display: 'block' }}>عربية {r.manifestNo}</span>}
+                              {r.manifestNo && <span className="muted" style={{ fontSize: 'var(--f11)', display: 'block' }}>عربية {r.manifestNo}</span>}
                             </span>
                           ) : fmtDate(r.date)}
                         </td>
                         <td className="lg-type">{r.isReturnDoc ? `فاتورة ${r.type}` : r.type}</td>
                         <td className="lg-note" style={{ color: 'var(--ink)', fontWeight: 600 }}>
                           {data.linkedParty && r.partyRole && (
-                            <span className="pill" style={{ fontSize: 10, marginInlineEnd: 4, opacity: 0.75 }}>
+                            <span className="pill" style={{ fontSize: 'var(--f10)', marginInlineEnd: 4, opacity: 0.75 }}>
                               {r.partyRole === 'SUPPLIER' ? 'مورد' : 'عميل'}
                             </span>
                           )}

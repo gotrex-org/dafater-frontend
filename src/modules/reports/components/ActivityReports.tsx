@@ -191,7 +191,7 @@ export function VehicleProfitsSection({ r }: { r: R }) {
                   <td>{v.clientName}</td>
                   <td className="num">
                     {EGP(v.revenue)}
-                    {v.unassigned > 0 && <div className="muted" style={{ fontSize: 11 }} title="بنود على الفاتورة غير مربوطة بعربية">+ {EGP(v.unassigned)} غير مربوطة</div>}
+                    {v.unassigned > 0 && <div className="muted" style={{ fontSize: 'var(--f11)' }} title="بنود على الفاتورة غير مربوطة بعربية">+ {EGP(v.unassigned)} غير مربوطة</div>}
                   </td>
                   <td className="num">{EGP(v.rent)}</td>
                   <td className="num">{EGP(v.customs)}</td>

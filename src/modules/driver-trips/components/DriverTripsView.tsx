@@ -1,5 +1,6 @@
 'use client';
 
+import { matchesAr } from '@/lib/arabicSearch';
 import { useState } from 'react';
 import { useRef } from 'react';
 import { EGP, fmtDate, todayISO } from '@/lib/format';
@@ -99,10 +100,7 @@ export function DriverTripsView() {
     : all.filter((t) => t.trulyClosed);
 
   const searched = filtered.filter((t) => {
-    if (search.trim()) {
-      const q = search.trim().toLowerCase();
-      if (!t.clientName.toLowerCase().includes(q) && !t.driverName.toLowerCase().includes(q)) return false;
-    }
+    if (!matchesAr(`${t.clientName} ${t.driverName}`, search)) return false;
     if (dateFrom && t.departureDate.slice(0, 10) < dateFrom) return false;
     if (dateTo   && t.departureDate.slice(0, 10) > dateTo)   return false;
     return true;
@@ -252,7 +250,7 @@ export function DriverTripsView() {
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span style={{ fontWeight: 800, fontSize: 15 }}>{trip.driverName}</span>
-                    <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '2px 8px' }} onClick={(e) => { e.stopPropagation(); setSelected(trip); }}>فتح الرحلة</button>
+                    <button className="btn btn-ghost btn-sm" style={{ fontSize: 'var(--f11)', padding: '2px 8px' }} onClick={(e) => { e.stopPropagation(); setSelected(trip); }}>فتح الرحلة</button>
                   </div>
                   <div className="muted" style={{ fontSize: 12 }}>
                     {trip.clientName}
@@ -266,22 +264,22 @@ export function DriverTripsView() {
                   </div>
                 </div>
                 <div style={{ textAlign: 'left', flexShrink: 0 }}>
-                  <div className="muted" style={{ fontSize: 11 }}>الناولون</div>
+                  <div className="muted" style={{ fontSize: 'var(--f11)' }}>الناولون</div>
                   <div className="num" style={{ fontWeight: 700 }}>{EGP(trip.agreedFreight)}</div>
-                  {remFreight > 0 && <div className="muted" style={{ fontSize: 11, marginTop: 2 }}>
+                  {remFreight > 0 && <div className="muted" style={{ fontSize: 'var(--f11)', marginTop: 2 }}>
                     متبقي: <span className="deb">{EGP(remFreight)}</span>
                   </div>}
-                  {hasUnpaidDelay && <div style={{ fontSize: 11, color: '#e67e00', marginTop: 2, fontWeight: 700 }}>
+                  {hasUnpaidDelay && <div style={{ fontSize: 'var(--f11)', color: '#e67e00', marginTop: 2, fontWeight: 700 }}>
                     عطلة: <span>{EGP(remDelay)}</span>
                   </div>}
-                  {hasUnpaidWD && <div style={{ fontSize: 11, color: '#e67e00', marginTop: 2, fontWeight: 700 }}>
+                  {hasUnpaidWD && <div style={{ fontSize: 'var(--f11)', color: '#e67e00', marginTop: 2, fontWeight: 700 }}>
                     فرق وزن: <span>{EGP(remWeightDiff)}</span>
                   </div>}
                 </div>
               </div>
               <div style={{ marginTop: 8, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <span style={{
-                  fontSize: 11, padding: '2px 8px', borderRadius: 10,
+                  fontSize: 'var(--f11)', padding: '2px 8px', borderRadius: 10,
                   background: isTrulyClosed ? 'var(--credit-bg)' : 'var(--debit-bg)',
                   color: isTrulyClosed ? 'var(--credit)' : 'var(--debit)',
                   fontWeight: 700,
@@ -290,7 +288,7 @@ export function DriverTripsView() {
                 </span>
                 {hasUnpaidDelay && (
                   <span style={{
-                    fontSize: 11, padding: '2px 10px', borderRadius: 10,
+                    fontSize: 'var(--f11)', padding: '2px 10px', borderRadius: 10,
                     background: '#fff3e0', color: '#e67e00', fontWeight: 700,
                     border: '1px solid #e67e00',
                   }}>
@@ -299,7 +297,7 @@ export function DriverTripsView() {
                 )}
                 {hasUnpaidWD && (
                   <span style={{
-                    fontSize: 11, padding: '2px 10px', borderRadius: 10,
+                    fontSize: 'var(--f11)', padding: '2px 10px', borderRadius: 10,
                     background: '#fff3e0', color: '#e67e00', fontWeight: 700,
                     border: '1px solid #e67e00',
                   }}>
@@ -309,7 +307,7 @@ export function DriverTripsView() {
                 {!hasArrived && (
                   <button
                     className="btn btn-danger btn-sm"
-                    style={{ fontSize: 11, padding: '3px 8px' }}
+                    style={{ fontSize: 'var(--f11)', padding: '3px 8px' }}
                     onClick={(e) => {
                       e.stopPropagation();
                       if (!window.confirm(`حذف رحلة "${trip.driverName}"؟`)) return;

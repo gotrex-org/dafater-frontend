@@ -101,14 +101,14 @@ export function LoadingPanel({ editable }: { editable: boolean }) {
                       {m ? (
                         <>
                           <b>{plate(m)}</b>
-                          <div className="muted" style={{ fontSize: 11.5 }}>كشف <span className="num">{m.no}</span> · {m.clientName}</div>
+                          <div className="muted" style={{ fontSize: 'var(--f115)' }}>كشف <span className="num">{m.no}</span> · {m.clientName}</div>
                           {r.kind === 'LOADING' && m.items.map((it, i) => (
-                            <div key={i} className="muted" style={{ fontSize: 11.5 }}>{it.name} · <span className="num">{QTY(it.qty)}</span> كرتونة</div>
+                            <div key={i} className="muted" style={{ fontSize: 'var(--f115)' }}>{it.name} · <span className="num">{QTY(it.qty)}</span> كرتونة</div>
                           ))}
                         </>
                       ) : r.kind === 'PAYMENT' ? <span>سداد{r.treasury ? ` من ${r.treasury}` : ''}</span>
                         : r.kind === 'LOADING' ? <span>تحميل (كشف محذوف)</span> : <span>{r.type}</span>}
-                      {r.note && <div className="muted" style={{ fontSize: 11.5 }}>{r.note}</div>}
+                      {r.note && <div className="muted" style={{ fontSize: 'var(--f115)' }}>{r.note}</div>}
                     </td>
                     <td>{r.kind === 'LOADING' ? 'تحميل' : r.kind === 'SHIFTING' ? 'شفتنة' : r.kind === 'PAYMENT' ? 'سداد' : '—'}</td>
                     <td className="num">{m ? QTY(cartons) : '—'}</td>

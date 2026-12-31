@@ -16,12 +16,14 @@ import { useDeleteRequests } from '@/modules/delete-requests/hooks';
 import { DeleteRequestsView } from '@/modules/delete-requests/components/DeleteRequestsView';
 import { PushToggle } from '@/components/PushToggle';
 import { NavIcon, SideNav } from '@/components/SideNav';
+import { useStickyHeads } from '@/lib/stickyHeads';
 import { setNavMini, useNavLayout } from '@/lib/nav-layout';
 import { LedgerDetailById } from '@/modules/parties/components/LedgerView';
 import { announceTreasury, GO_EVENT, notificationIn, partyIn } from '@/lib/push';
 import { NotificationBell } from '@/modules/notifications/components/NotificationBell';
 import { notificationKeys, useSetRead } from '@/modules/notifications/hooks';
 import { useQueryClient } from '@tanstack/react-query';
+import { StartPanel } from '@/modules/daily-tasks/components/StartPanel';
 
 // Sections render as normal full pages inside <SectionOutlet/>, but each is a mounted
 // window with a "🗕 تصغير" button — minimizing sends it to the bottom dock with its state
@@ -37,6 +39,7 @@ function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimar
   // أي حذف من غير المالك بيستنى موافقته
   const { data: deleteRequests } = useDeleteRequests(isPrimary);
   const [deletesOpen, setDeletesOpen] = useState(false);
+  useStickyHeads();
   const { place, mini } = useNavLayout();
   const side = place === 'side';
   const [menuOpen, setMenuOpen] = useState(false); // القائمة الجانبية على الموبايل
@@ -119,7 +122,7 @@ function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimar
 
   const navButton = (s: SectionDef) => ({
     className: activeSectionView === s.view ? 'active' : '',
-    title: `${s.label} — بالـ Shift أو زرار الماوس الأوسط يفتح نسخة تانية في تاب جديد`,
+    title: `${s.label}. اضغط مع Shift أو بزر الماوس الأوسط لفتح نسخة أخرى`,
     // Shift/middle click = نسخة تانية دايمًا، زي ما بتعمل في المتصفح.
     onClick: (e: React.MouseEvent) => { if (e.shiftKey) newSection(spec(s)); else openSection(s); router.push(s.href); closeMenu(); },
     onAuxClick: (e: React.MouseEvent) => { if (e.button === 1) { e.preventDefault(); newSection(spec(s)); router.push(s.href); closeMenu(); } },
@@ -130,7 +133,6 @@ function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimar
       <div className={side ? `with-side${mini ? ' mini' : ''}` : undefined}>
       <header className="appbar">
         {side && <button className="sidenav-menu sidenav-open" onClick={() => setMenuOpen(true)} aria-label="فتح القائمة"><NavIcon name="menu" /></button>}
-        {side && <b className="appbar-title">{SECTIONS.find((s) => s.view === activeSectionView)?.label}</b>}
         <span className="logo">دفا<b>تر</b></span>
         <div className="userbox">
           {isPrimary && (
@@ -148,13 +150,13 @@ function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimar
             </button>
           )}
           {notified && <PushToggle hideWhenOn />}
-          <span>أهلاً بك <b>{userName}</b></span>
+          {!side && <span>أهلاً بك <b>{userName}</b></span>}
           {notified && <NotificationBell />}
-          <button className="logout" onClick={onLogout}>خروج</button>
+          {!side && <button className="logout" onClick={onLogout}>خروج</button>}
         </div>
       </header>
       {side ? (
-        <SideNav sections={navSections} buttonProps={navButton} open={menuOpen} onClose={closeMenu} onToggleMini={() => setNavMini(!mini)} />
+        <SideNav sections={navSections} buttonProps={navButton} open={menuOpen} onClose={closeMenu} onToggleMini={() => setNavMini(!mini)} userName={userName} onLogout={onLogout} />
       ) : (
         <nav className="tabs">
           {navSections.map((s) => (
@@ -164,6 +166,8 @@ function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimar
       )}
       <main className="page"><SectionOutlet /></main>
       </div>
+
+      <StartPanel blocked={remindersOpen || deletesOpen} />
 
       {remindersOpen && (
         <div className="modal-overlay" onClick={() => setRemindersOpen(false)}>

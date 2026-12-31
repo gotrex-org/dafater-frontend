@@ -3,6 +3,7 @@
 // but adds interceptors (auth header, 401 handling, error normalization).
 import axios, { AxiosError, AxiosInstance, AxiosRequestConfig } from 'axios';
 import { toast } from './toast';
+import { leaveApp } from './drafts';
 
 // An explicitly-empty NEXT_PUBLIC_API_URL (set at build time) means "same origin,
 // relative path" — used in production so the API host follows whatever the browser
@@ -67,6 +68,7 @@ http.interceptors.response.use(
       localStorage.removeItem('dafater-user');
       localStorage.removeItem('dafater-last-activity');
       if (!location.pathname.startsWith('/login') && !location.pathname.startsWith('/order')) {
+        leaveApp();
         // replace مش href: زرار الرجوع ما يرجعش للصفحة اللي الجلسة انتهت فيها
         location.replace('/login');
       }

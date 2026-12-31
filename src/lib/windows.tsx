@@ -1,6 +1,7 @@
 'use client';
 
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { CloseGuardContext, type CloseGuard } from './closeGuard';
 import { WindowedContext, SectionActiveContext } from './windowed';
 
 // Window manager mounted once at the app root. Two kinds of windows:
@@ -41,6 +42,13 @@ interface WindowsCtx {
   minimizeSection: (id: string) => void;
   restoreSection: (id: string) => void;
   closeSection: (id: string) => void;
+  /** إغلاق بزر ✕: يسأل أولاً لو داخل النافذة أو القسم تغيير لم يُحفظ. */
+  requestClose: (id: string) => void;
+  /** محررات كل نافذة أو قسم، للسؤال عنها قبل الإغلاق */
+  addGuard: (windowId: string, g: CloseGuard) => () => void;
+  askBeforeClose: (guards: CloseGuard[], onClose: () => void) => void;
+  /** نافذة أو سؤال ظاهر فوق الصفحة الآن */
+  overlayOpen: boolean;
   sections: SectionWin[];
   activeSectionId: string | null;
   /** القسم الظاهر دلوقتي (المفتاح مش الـ id) — عشان النافبار يعلّم عليه. */
@@ -57,6 +65,43 @@ export function useWindows() {
 }
 
 let _seq = 0;
+
+/** يربط المحررات داخل النافذة بها، فيُسأل عنها عند إغلاقها. */
+function CloseScope({ id, children }: { id: string; children: ReactNode }) {
+  const { addGuard, askBeforeClose } = useWindows();
+  const scope = useMemo(() => ({ add: (g: CloseGuard) => addGuard(id, g), ask: askBeforeClose }), [id, addGuard, askBeforeClose]);
+  return <CloseGuardContext.Provider value={scope}>{children}</CloseGuardContext.Provider>;
+}
+
+function CloseDialog({ guards, onClose, onContinue }: { guards: CloseGuard[]; onClose: () => void; onContinue: () => void }) {
+  const [failed, setFailed] = useState(false);
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => first.current?.focus(), []);
+  const canDraft = guards.every((g) => g.saveDraft);
+  const saveDraft = () => {
+    // تعذر الحفظ (مساحة المتصفح ممتلئة): لا تُغلق النافذة حتى لا تضيع البيانات
+    if (guards.map((g) => g.saveDraft!()).includes(false)) setFailed(true);
+    else onClose();
+  };
+  return (
+    <div className="modal-overlay close-ask">
+      <div className="modal" style={{ maxWidth: 440 }} role="alertdialog" aria-modal="true" aria-label="بيانات لم تُحفظ" onKeyDown={(e) => { if (e.key === 'Escape') onContinue(); }}>
+        <div className="modal-head"><b>توجد بيانات لم تُحفظ</b></div>
+        <div className="modal-body">
+          <div style={{ fontSize: 14, marginBottom: 14 }}>
+            {canDraft ? 'يمكن إكمالها الآن، أو حفظها كمسودة وإكمالها لاحقاً. تبقى المسودة 7 أيام على هذا الجهاز.' : 'إغلاق النافذة الآن يحذف ما كتبته.'}
+          </div>
+          {failed && <div className="err-text" style={{ marginBottom: 10 }}>تعذر حفظ المسودة على هذا الجهاز. أكمل البيانات واحفظها.</div>}
+          <div style={{ display: 'grid', gap: 8 }}>
+            <button ref={first} type="button" className="btn btn-primary" style={{ justifyContent: 'center' }} onClick={onContinue}>إكمال</button>
+            {canDraft && <button type="button" className="btn btn-ghost" style={{ justifyContent: 'center' }} onClick={saveDraft}>حفظ كمسودة وإغلاق</button>}
+            <button type="button" className="btn btn-danger" style={{ justifyContent: 'center' }} onClick={() => { guards.forEach((g) => g.discard()); onClose(); }}>حذف وإغلاق</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function WindowsProvider({ children }: { children: ReactNode }) {
   const [editors, setEditors] = useState<EditorWin[]>([]);
@@ -129,6 +174,29 @@ export function WindowsProvider({ children }: { children: ReactNode }) {
     setActiveSectionId((cur) => (cur === id ? null : cur));
   }, []);
 
+  // ── الإغلاق بزر ✕ ──
+  const guards = useRef(new Map<string, Set<CloseGuard>>());
+  const [asking, setAsking] = useState<{ guards: CloseGuard[]; close: () => void; show?: () => void } | null>(null);
+  const addGuard = useCallback((windowId: string, g: CloseGuard) => {
+    const set = guards.current.get(windowId) ?? new Set<CloseGuard>();
+    guards.current.set(windowId, set.add(g));
+    return () => { set.delete(g); };
+  }, []);
+  const askBeforeClose = useCallback((list: CloseGuard[], onClose: () => void, show?: () => void) => {
+    const dirty = list.filter((g) => g.isDirty());
+    if (dirty.length) setAsking({ guards: dirty, close: onClose, show });
+    else onClose();
+  }, []);
+  const requestClose = useCallback((id: string) => {
+    const section = sectionsRef.current.some((s) => s.id === id);
+    askBeforeClose(
+      [...(guards.current.get(id) ?? [])],
+      () => (section ? closeSection(id) : close(id)),
+      // «إكمال» على نافذة مصغّرة يعرضها
+      () => (section ? focus(id) : setEditorFg(id)),
+    );
+  }, [askBeforeClose, close, closeSection, focus]);
+
   const activeSectionView = sections.find((s) => s.id === activeSectionId)?.view ?? null;
 
   // ── the tab strip ──
@@ -146,7 +214,7 @@ export function WindowsProvider({ children }: { children: ReactNode }) {
         label: (countByView.get(s.view) ?? 1) > 1 ? `${s.title} (${n})` : s.title,
         active: !editorFg && s.id === activeSectionId,
         onOpen: () => focus(s.id),
-        onClose: () => closeSection(s.id),
+        onClose: () => requestClose(s.id),
       };
     }),
     ...editors.map((e) => ({
@@ -155,7 +223,7 @@ export function WindowsProvider({ children }: { children: ReactNode }) {
       label: e.title,
       active: e.id === editorFg,
       onOpen: () => setEditorFg(e.id),
-      onClose: () => close(e.id),
+      onClose: () => requestClose(e.id),
     })),
   ];
   // تاب واحد ظاهر قدامك مش محتاج شريط — الشريط بيبان أول ما يبقى فيه أكتر من نافذة
@@ -165,7 +233,7 @@ export function WindowsProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={{
       open, close, navigateSection, newSection, minimizeSection, restoreSection, closeSection,
-      sections, activeSectionId, activeSectionView, minimizedSectionIds,
+      requestClose, addGuard, askBeforeClose, overlayOpen: !!editorFg || !!asking, sections, activeSectionId, activeSectionView, minimizedSectionIds,
     }}>
       {children}
 
@@ -174,24 +242,32 @@ export function WindowsProvider({ children }: { children: ReactNode }) {
         <div
           key={w.id} className="draft-overlay" style={{ display: w.id === editorFg ? 'flex' : 'none' }}
           onPointerDown={(e) => { pressedOutside.current = e.target === e.currentTarget; }}
-          onClick={(e) => { if (w.closeOnOutside && pressedOutside.current && e.target === e.currentTarget) close(w.id); }}
+          onClick={(e) => { if (w.closeOnOutside && pressedOutside.current && e.target === e.currentTarget) requestClose(w.id); }}
         >
           <div className="draft-overlay-inner">
             <div className="win-chrome">
               <span className="win-title">{w.title}</span>
               <span style={{ display: 'flex', gap: 6 }}>
-                <button className="btn btn-ghost btn-sm" title="تصغير — النافذة تفضل مفتوحة في الشريط تحت" onClick={() => setEditorFg(null)}>−</button>
-                <button className="btn btn-ghost btn-sm" title="إغلاق النافذة" onClick={() => close(w.id)}>✕</button>
+                <button className="btn btn-ghost btn-sm" title="تصغير. تبقى النافذة مفتوحة في الشريط السفلي" onClick={() => setEditorFg(null)}>−</button>
+                <button className="btn btn-ghost btn-sm" title="إغلاق النافذة" onClick={() => requestClose(w.id)}>✕</button>
               </span>
             </div>
             <div className="win-body">
               <WindowedContext.Provider value={true}>
-                {w.render(() => close(w.id))}
+                <CloseScope id={w.id}>{w.render(() => close(w.id))}</CloseScope>
               </WindowedContext.Provider>
             </div>
           </div>
         </div>
       ))}
+
+      {asking && (
+        <CloseDialog
+          guards={asking.guards}
+          onClose={() => { setAsking(null); asking.close(); }}
+          onContinue={() => { setAsking(null); asking.show?.(); }}
+        />
+      )}
 
       {/* Tab strip — every open window, foreground or not, until you close it */}
       {showTabs && (
@@ -215,17 +291,17 @@ export function WindowsProvider({ children }: { children: ReactNode }) {
 // normal full page; the rest stay mounted but hidden, so switching back is instant and
 // nothing you typed is lost.
 export function SectionOutlet() {
-  const { sections, activeSectionId, minimizeSection, closeSection } = useWindows();
+  const { sections, activeSectionId, minimizeSection, requestClose } = useWindows();
   return (
     <>
       {sections.map((s) => (
         <div key={s.id} style={{ display: s.id === activeSectionId ? 'block' : 'none' }}>
           <div className="toolbar" style={{ justifyContent: 'flex-end', marginBottom: 4, gap: 4 }}>
-            <button className="btn btn-ghost btn-sm" title="تصغير — القسم يفضل مفتوح في شريط التابات تحت" onClick={() => minimizeSection(s.id)}>−</button>
-            <button className="btn btn-ghost btn-sm" title="إغلاق القسم" onClick={() => closeSection(s.id)}>✕</button>
+            <button className="btn btn-ghost btn-sm" title="تصغير. يبقى القسم مفتوحاً في الشريط السفلي" onClick={() => minimizeSection(s.id)}>−</button>
+            <button className="btn btn-ghost btn-sm" title="إغلاق القسم" onClick={() => requestClose(s.id)}>✕</button>
           </div>
           <WindowedContext.Provider value={true}>
-            <SectionActiveContext.Provider value={s.id === activeSectionId}>{s.node}</SectionActiveContext.Provider>
+            <SectionActiveContext.Provider value={s.id === activeSectionId}><CloseScope id={s.id}>{s.node}</CloseScope></SectionActiveContext.Provider>
           </WindowedContext.Provider>
         </div>
       ))}

@@ -19,7 +19,7 @@ export function ActivityBadge({ activity, pct }: { activity?: Activity | null; p
   return (
     <span
       style={{
-        display: 'inline-block', padding: '1px 8px', borderRadius: 999, fontSize: 11, fontWeight: 700,
+        display: 'inline-block', padding: '1px 8px', borderRadius: 999, fontSize: 'var(--f11)', fontWeight: 700,
         border: `1px solid ${COLOR[activity]}`, color: COLOR[activity], whiteSpace: 'nowrap',
       }}
     >

@@ -93,14 +93,14 @@ export function VehiclePicker({ partner }: { partner: Partner }) {
                   <td>
                     {v.vehicleNo || v.vehicleLabel || '—'}
                     {v.noPricePeriod && (
-                      <div style={{ fontSize: 11, color: 'var(--debit)', fontWeight: 700 }}>
+                      <div style={{ fontSize: 'var(--f11)', color: 'var(--debit)', fontWeight: 700 }}>
                         لا توجد قائمة أسعار لتاريخ الفاتورة
                       </div>
                     )}
                   </td>
                   <td>
                     #{v.invoiceNo}
-                    {v.hidden && <span className="muted" style={{ fontSize: 11 }}> (مؤرشفة)</span>}
+                    {v.hidden && <span className="muted" style={{ fontSize: 'var(--f11)' }}> (مؤرشفة)</span>}
                   </td>
                   <td>{fmtDate(v.date)}</td>
                   <td>{v.clientName || '—'}</td>

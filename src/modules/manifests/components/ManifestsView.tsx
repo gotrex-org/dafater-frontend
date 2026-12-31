@@ -8,6 +8,7 @@ import { useWindows } from '@/lib/windows';
 import { PageTitle, DataTable, SearchInput, type Column } from '@/components/common';
 import { useManifests, useUpdateManifest } from '../hooks';
 import type { Manifest } from '../dtos';
+import { DraftsButton } from '../../drafts/components/DraftsButton';
 import { ManifestEditor } from './ManifestEditor';
 import { ManifestPrint } from './ManifestPrint';
 
@@ -44,7 +45,7 @@ function VehicleLabelCell({ m, canEdit }: { m: Manifest; canEdit: boolean }) {
           placeholder="عربية الزيتون"
           style={{ width: 130, padding: '4px 7px', border: '1.5px solid var(--accent)', borderRadius: 7, fontSize: 12 }}
         />
-        <button className="btn btn-primary btn-sm" style={{ padding: '3px 8px', fontSize: 11 }} onClick={save} disabled={update.isPending}>
+        <button className="btn btn-primary btn-sm" style={{ padding: '3px 8px', fontSize: 'var(--f11)' }} onClick={save} disabled={update.isPending}>
           {update.isPending ? '…' : '✓'}
         </button>
       </div>
@@ -59,7 +60,7 @@ function VehicleLabelCell({ m, canEdit }: { m: Manifest; canEdit: boolean }) {
     >
       {m.vehicleLabel
         ? <><b>{m.vehicleLabel}</b>{m.vehicleNo ? ` — ${m.vehicleNo}` : ''}</>
-        : <>{m.vehicleNo || '—'}{canEdit && <span className="muted" style={{ fontSize: 11 }}> · + مسمّى</span>}</>}
+        : <>{m.vehicleNo || '—'}{canEdit && <span className="muted" style={{ fontSize: 'var(--f11)' }}> · + مسمّى</span>}</>}
     </span>
   );
 }
@@ -130,7 +131,7 @@ export function ManifestsView() {
         if (s === 'arrived') return <span className="pill mt-status st-arrived">وصلت ✓</span>;
         if (s === 'pending') return <span className="pill mt-status st-pending">في الطريق</span>;
         if (s === 'office') return <span className="pill mt-status st-office">مكتب شحن</span>;
-        return <span className="pill mt-status st-none">مستنية رحلة</span>;
+        return <span className="pill mt-status st-none">بانتظار رحلة</span>;
       },
     },
   ];
@@ -139,6 +140,7 @@ export function ManifestsView() {
     <>
       <PageTitle title="كشوفات العربيات" subtitle="كشف استلام/تحميل لكل عربية — اضغط على أي كشف لعرضه وطباعته" />
       <div className="toolbar">
+        <DraftsButton type="manifest" />
         {can('manifests.create') && <button className="btn btn-primary btn-sm sp" onClick={openNew}>+ كشف جديد</button>}
       </div>
       <div className="toolbar" style={{ marginTop: 6, flexWrap: 'wrap' }}>

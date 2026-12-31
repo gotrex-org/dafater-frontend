@@ -62,7 +62,7 @@ export function WarehouseSchedulesManager() {
           <Field label="المبلغ الشهري"><MoneyInput value={amount} onChange={setAmount} placeholder="0.00" /></Field>
           <Field label="يوم الاستحقاق من الشهر"><input type="number" min={1} max={28} value={dayOfMonth} onChange={(e) => setDayOfMonth(e.target.value)} /></Field>
         </div>
-        <div className="muted" style={{ fontSize: 11.5, marginTop: 4 }}>البند بيظهر كل شهر في التذكيرات كاستحقاق — وما يتخصمش من الخزنة إلا لما حد يأكّد إنه اتدفع.</div>
+        <div className="muted" style={{ fontSize: 'var(--f115)', marginTop: 4 }}>يظهر البند كل شهر في التذكيرات كاستحقاق، ولا يُخصم من الخزنة إلا بعد تأكيد الدفع.</div>
         {err && <div className="err-text">{err}</div>}
         {msg && <div style={{ color: 'var(--credit)', fontWeight: 700 }}>{msg}</div>}
         <div className="toolbar" style={{ marginTop: 8, padding: 0 }}>

@@ -8,6 +8,7 @@ import { todayISO, EGP, fmtDate, money } from '@/lib/format';
 import { useAuth } from '@/lib/auth';
 import { goTo } from '@/lib/push';
 import { fieldNavKeyDown } from '@/lib/field-nav';
+import { useFormErrors } from '@/lib/useFormErrors';
 import { PageTitle, Field, Combobox, MoneyInput } from '@/components/common';
 import type { DetailRow } from '@/components/common';
 import { PartyCombobox } from '../../invoices/components/PartyCombobox';
@@ -20,10 +21,10 @@ import { ExpenseCategoriesManager } from '../../expense-categories/components/Ex
 import { WarehouseSchedulesManager } from '../../warehouse-expenses/components/WarehouseSchedulesManager';
 import { GoodsCostPicker } from './GoodsCostPicker';
 import { CashDirPicker } from './CashDirPicker';
-import { CashReviewModal } from './CashReviewModal';
+import { CashReviewModal, type TransferLeg } from './CashReviewModal';
 import { byRecent, CASH_TARGETS, cashDirLabel } from '../cash';
 import type { CashDir, CashTarget, GoodsMode, GoodsItem, PostEntryDto } from '../dtos';
-import { usePostEntry, usePendingCollections, useRecentChoices, useResolveCollection } from '../hooks';
+import { useAgentRate, usePostEntry, usePendingCollections, useRecentChoices, useResolveCollection } from '../hooks';
 import { useForexAgents, useEgpInAny } from '../../forex/hooks';
 import { usePendingDriverTrips, useAddPayment } from '../../driver-trips/hooks';
 import type { EntryType } from '../dtos';
@@ -40,6 +41,18 @@ const TABS: { t: TabType; label: string; perm: string }[] = [
   { t: 'partyTransfer', label: 'التحويل إلى وسيط', perm: 'entry.partyTransfer' },
   { t: 'driverPayment', label: 'سائقين', perm: 'entry.driverPayment' },
 ];
+
+const NO_RATE = 'لا يوجد سعر صرف من الوكيل حتى الآن. سجّل توريد دولار من الوكيل أولاً';
+
+/** رصيد الخزنة المختارة تحت خانتها. balance فارغ = خزنة خارج صلاحية المستخدم. */
+function TreasuryBalance({ account }: { account?: { balance?: number; currency?: 'EGP' | 'USD' } }) {
+  const b = account?.balance;
+  return (
+    <div className="treasury-balance" role="status">
+      {b === undefined ? 'رصيد هذه الخزنة غير متاح لك' : <>الرصيد الحالي: <b className={`num ${b < 0 ? 'deb' : 'cre'}`}>{money(b, account?.currency)}</b></>}
+    </div>
+  );
+}
 
 function PendingCollections() {
   const { can } = useAuth();
@@ -127,6 +140,7 @@ function DriverPaymentSection() {
   const [note, setNote] = useState('');
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
+  const fe = useFormErrors({ tripId, amount: `${payType}|${amount}`, treasuryId });
 
   const selTrip = trips.find((t) => t.id === tripId);
   const remainingFreight    = selTrip?.remainingFreight    ?? 0;
@@ -153,12 +167,15 @@ function DriverPaymentSection() {
 
   const submit = () => {
     setError(''); setMsg('');
-    if (!tripId) return setError('اختر السائق');
-    if (!amount || Number(amount) <= 0) return setError('اكتب المبلغ');
-    if (payType === 'freight'    && Number(amount) > remainingFreight    + 0.001) return setError(`المبلغ أكبر من الناولون المتبقي (${EGP(remainingFreight)})`);
-    if (payType === 'delay'      && Number(amount) > remainingDelay      + 0.001) return setError(`المبلغ أكبر من العطلة المتبقية (${EGP(remainingDelay)})`);
-    if (payType === 'weightDiff' && Number(amount) > remainingWeightDiff + 0.001) return setError(`المبلغ أكبر من فرق الوزن المتبقي (${EGP(remainingWeightDiff)})`);
-    if (!treasuryId) return setError('اختر الخزنة');
+    const over = Number(amount) > maxAmount + 0.001 && (
+      payType === 'freight' ? `المبلغ أكبر من الناولون المتبقي (${EGP(remainingFreight)})`
+      : payType === 'delay' ? `المبلغ أكبر من العطلة المتبقية (${EGP(remainingDelay)})`
+      : `المبلغ أكبر من فرق الوزن المتبقي (${EGP(remainingWeightDiff)})`);
+    if (!fe.check({
+      tripId: !tripId && 'اختر السائق',
+      amount: !!tripId && (!(Number(amount) > 0) ? 'اكتب المبلغ' : over),
+      treasuryId: !treasuryId && 'اختر الخزنة',
+    })) return;
     addPayment.mutate(
       { id: tripId, dto: { date, amount: Number(amount), paymentType: payType, treasuryId, note: note || undefined } },
       {
@@ -169,10 +186,10 @@ function DriverPaymentSection() {
   };
 
   return (
-    <div className="form-grid">
+    <div className="form-grid" ref={fe.root}>
       <Field label="التاريخ"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
 
-      <Field label="السائق / الرحلة" full>
+      <Field label="السائق / الرحلة" full error={fe.at('tripId')}>
         <select value={tripId} onChange={(e) => { setTripId(e.target.value); setAmount(''); }} style={{ width: '100%' }}>
           <option value="">— اختر السائق —</option>
           {trips.map((t) => (
@@ -194,17 +211,17 @@ function DriverPaymentSection() {
               <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <input type="radio" name="dpType" value="freight" checked={payType === 'freight'} disabled={!canFreight}
                   onChange={() => { setPayType('freight'); setAmount(String(remainingFreight)); }} />
-                ناولون {canFreight ? <span className="muted" style={{ fontSize: 12 }}>({EGP(remainingFreight)} متبقي)</span> : <span style={{ color: 'var(--muted)', fontSize: 11 }}>(سُدّد)</span>}
+                ناولون {canFreight ? <span className="muted" style={{ fontSize: 12 }}>({EGP(remainingFreight)} متبقي)</span> : <span style={{ color: 'var(--muted)', fontSize: 'var(--f11)' }}>(سُدّد)</span>}
               </label>
               <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <input type="radio" name="dpType" value="delay" checked={payType === 'delay'} disabled={!canDelay}
                   onChange={() => { setPayType('delay'); setAmount(String(remainingDelay)); }} />
-                عطلة {canDelay ? <span className="muted" style={{ fontSize: 12 }}>({EGP(remainingDelay)} متبقي)</span> : <span style={{ color: 'var(--muted)', fontSize: 11 }}>{selTrip.delayFee > 0 ? '(سُدّدت)' : '(لا يوجد)'}</span>}
+                عطلة {canDelay ? <span className="muted" style={{ fontSize: 12 }}>({EGP(remainingDelay)} متبقي)</span> : <span style={{ color: 'var(--muted)', fontSize: 'var(--f11)' }}>{selTrip.delayFee > 0 ? '(سُدّدت)' : '(لا يوجد)'}</span>}
               </label>
               <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <input type="radio" name="dpType" value="weightDiff" checked={payType === 'weightDiff'} disabled={!canWeightDiff}
                   onChange={() => { setPayType('weightDiff'); setAmount(String(remainingWeightDiff)); }} />
-                فرق وزن {canWeightDiff ? <span className="muted" style={{ fontSize: 12 }}>({EGP(remainingWeightDiff)} متبقي)</span> : <span style={{ color: 'var(--muted)', fontSize: 11 }}>{(selTrip.weightDiffAmount ?? 0) > 0 ? '(سُدّد)' : '(لا يوجد)'}</span>}
+                فرق وزن {canWeightDiff ? <span className="muted" style={{ fontSize: 12 }}>({EGP(remainingWeightDiff)} متبقي)</span> : <span style={{ color: 'var(--muted)', fontSize: 'var(--f11)' }}>{(selTrip.weightDiffAmount ?? 0) > 0 ? '(سُدّد)' : '(لا يوجد)'}</span>}
               </label>
               <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <input type="radio" name="dpType" value="advance" checked={payType === 'advance'}
@@ -214,7 +231,7 @@ function DriverPaymentSection() {
             </div>
           </Field>
 
-          <Field label={payType === 'advance' ? 'المبلغ (سلفة)' : `المبلغ (أقصى ${EGP(maxAmount)})`}>
+          <Field label={payType === 'advance' ? 'المبلغ (سلفة)' : `المبلغ (أقصى ${EGP(maxAmount)})`} error={fe.at('amount')}>
             <MoneyInput
               value={amount}
               onChange={(v) => { setAmount(Number(v) > maxAmount ? String(maxAmount) : v); }}
@@ -224,7 +241,7 @@ function DriverPaymentSection() {
         </>
       )}
 
-      <Field label="الخزنة">
+      <Field label="الخزنة" error={fe.at('treasuryId')}>
         <Combobox options={treasury?.data ?? []} value={treasuryId} onChange={setTreasuryId} />
       </Field>
 
@@ -252,7 +269,7 @@ export function EntryForm() {
   const { data: suppliers } = useAllParties('SUPPLIER');
   const { data: agents } = useAllParties('AGENT');
   const { data: persons } = useAllParties('PERSON');
-  const { data: treasury } = useAllTreasury();
+  const { data: treasury, refetch: refreshTreasury } = useAllTreasury();
   const { data: treasuryNames } = useTreasuryNames(); // كل الخزائن (وجهة التحويل لأي خزينة)
   const { data: warehouses } = useAllWarehouses();
   const { data: cats } = useAllExpenseCategories();
@@ -286,7 +303,7 @@ export function EntryForm() {
   const { data: recent } = useRecentChoices();
   const cashStart = type === 'cash' && !cashPicked;
   // الحركة المعروضة في الملخص، لم تُسجل بعد
-  const [review, setReview] = useState<{ dto: PostEntryDto; title: string; amount: string; rows: DetailRow[] } | null>(null);
+  const [review, setReview] = useState<{ dto: PostEntryDto; title: string; amount: string; rows: DetailRow[]; done: string } | null>(null);
   // جهة «شحن»: نوع مصروف العربية (تحميل/شفتنة/تطريد/مصاريف)
   const [shipKind, setShipKind] = useState<'LOADING' | 'SHIFTING' | 'EVICTION' | 'OTHER'>('LOADING');
   const showFreightPicker = type === 'cash' && cashDir === 'out' && (cashTarget === 'warehouse' || cashTarget === 'external') && freightCategory;
@@ -309,7 +326,11 @@ export function EntryForm() {
   const [clientNote, setClientNote] = useState('');
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
-
+  const fe = useFormErrors({
+    amount, partyId, partyId2: `${partyId2 && partyId}|${partyId2}`, treasuryId: `${treasuryId && partyId}|${treasuryId}`, treasuryId2: `${treasuryId2 && treasuryId}|${treasuryId2}`,
+    forexAgentId, holderName, categoryId, warehouseId, manifestId,
+    rate: `${date}|${treasuryId}|${treasuryId2}`,
+  });
 
   const parties = type === 'collect' ? clients?.data ?? [] : suppliers?.data ?? [];
   // Every party (client + supplier + agent) — for the ledger-only party-to-party transfer.
@@ -336,8 +357,16 @@ export function EntryForm() {
     ? 'تحصيل الدولار يتم في خزنة بالدولار.'
     : 'الدفع لمورد الدولار يتم عن طريق الوكيل، أو من خزنة بالدولار.';
   const diffCur = type === 'transfer' && !!treasuryCur && !!treasury2Cur && treasuryCur !== treasury2Cur;
+  const { data: agentRate } = useAgentRate(date, diffCur);
+  // المستلم بعملة الخزنة الأخرى، بنفس حساب الـ API
+  const transferIn = !diffCur ? Number(amount) || 0
+    : !agentRate?.rate ? null
+    : treasuryCur === 'USD' ? (Number(amount) || 0) * agentRate.rate : (Number(amount) || 0) / agentRate.rate;
+  const fromAccount = treasury?.data.find((t) => t.id === treasuryId);
+  const toAccount = treasury?.data.find((t) => t.id === treasuryId2);
 
   const reset = () => {
+    fe.clear();
     setAmount(''); setNote(''); setClientNote(''); setPartyId(''); setPartyId2('');
     setTreasuryId(''); setTreasuryId2(''); setCategoryId(''); setWarehouseId(''); setManifestId(''); setFreightLine(null);
     setAddFee(false); setFeeAmount('500'); setForexAgentId(''); setExpensePartyId('');
@@ -351,7 +380,7 @@ export function EntryForm() {
     setHolderName(''); setHolderId(''); setCustodyDest('treasury');
   };
   const pickCashDir = (d: CashDir) => {
-    setError(''); setMsg('');
+    setError(''); setMsg(''); fe.clear();
     if (!cashPicked) {
       const last = CASH_TARGETS.find((t) => t.id === recent?.targets[0]);
       if (last) pickCashTarget(last.id);
@@ -386,23 +415,32 @@ export function EntryForm() {
     return rows.flatMap(([label, value]) => (value ? [{ label, value }] : []));
   };
 
-  const confirmCash = () => {
+  /** الخزنتان في ملخص التحويل، من الأرصدة الحالية: تتحدث لو تغير الرصيد والملخص مفتوح. */
+  const transferLegs = (): TransferLeg[] => [
+    { name: fromAccount?.name ?? '', out: true, before: fromAccount?.balance, amount: Number(amount) || 0, currency: treasuryCur },
+    { name: treasuryNames?.find((t) => t.id === treasuryId2)?.name ?? '', out: false, before: toAccount?.balance, amount: transferIn ?? 0, currency: treasury2Cur },
+  ];
+
+  const confirmReview = () => {
     if (!review || postEntry.isPending) return;
     setError('');
     postEntry.mutate(review.dto, {
-      onSuccess: () => { setReview(null); setMsg(`تم تسجيل الحركة: ${review.title} ${review.amount} ✓`); reset(); },
+      onSuccess: () => { setReview(null); setMsg(review.done); reset(); },
       onError: (e: any) => setError(e.message),
     });
   };
 
   const submit = () => {
     setError(''); setMsg('');
+    const noAmount = !(Number(amount) > 0) && 'اكتب المبلغ';
 
     if (type === 'partyTransfer') {
-      if (!forexAgentId) return setError('اختر الوكيل');
-      if (!amount || Number(amount) <= 0) return setError('اكتب المبلغ');
       // المبلغ للوكيل لازم يخرج من خزنة — من غيرها رصيد الوكيل يزيد من غير حركة مقابلة.
-      if (!treasuryId) return setError('اختر الخزنة التي يخرج منها المبلغ');
+      if (!fe.check({
+        forexAgentId: !forexAgentId && 'اختر الوكيل',
+        treasuryId: !treasuryId && 'اختر الخزنة التي يخرج منها المبلغ',
+        amount: noAmount,
+      })) return;
       egpInMutation.mutate(
         { agentUid: forexAgentId, dto: { date, egpAmount: Number(amount), treasuryId: treasuryId || undefined, note: note || undefined } },
         {
@@ -416,10 +454,11 @@ export function EntryForm() {
     // Ledger-only transfer between any two parties (client↔supplier↔client) — moves the
     // balance from one party to another without touching a treasury.
     if (type === 'balanceTransfer') {
-      if (!partyId) return setError('اختر الطرف الدائن (سيُسجل له)');
-      if (!partyId2) return setError('اختر الطرف المدين (سيُسجل عليه)');
-      if (partyId === partyId2) return setError('لا يمكن التحويل لنفس الطرف');
-      if (!amount || Number(amount) <= 0) return setError('اكتب المبلغ');
+      if (!fe.check({
+        partyId: !partyId && 'اختر الطرف الدائن (سيُسجل له)',
+        partyId2: !partyId2 ? 'اختر الطرف المدين (سيُسجل عليه)' : partyId === partyId2 && 'لا يمكن التحويل لنفس الطرف',
+        amount: noAmount,
+      })) return;
       postEntry.mutate(
         { type: 'partyTransfer', date, amount: Number(amount), partyId, partyId2, note: note || undefined },
         {
@@ -432,20 +471,23 @@ export function EntryForm() {
 
     // صرف وتوريد نقدية موحّد بجهة
     if (type === 'cash') {
-      if (!amount || Number(amount) <= 0) return setError('اكتب المبلغ');
       // تسوية العهدة لعميل/بند مالهاش خزنة (الكاش خرج وقت صرف العهدة).
       const custodySettleClient = cashTarget === 'custody' && cashDir === 'in' && custodyDest === 'client';
       const custodySettleCategory = cashTarget === 'custody' && cashDir === 'in' && custodyDest === 'category';
       const needsTreasury = cashTarget !== 'account' && !custodySettleClient && !custodySettleCategory;
-      if (needsTreasury && !treasuryId) return setError('اختر الخزنة');
-      if ((cashTarget === 'client' || cashTarget === 'supplier') && !partyId) return setError(cashTarget === 'client' ? 'اختر العميل' : 'اختر المورد');
-      if (cashTarget === 'account' && !partyId) return setError('اختر الحساب');
-      if (cashTarget === 'custody' && !holderName.trim()) return setError('اختر صاحب العهدة (أو ضيفه بالزرار)');
-      if (custodySettleClient && !partyId) return setError('اختر العميل الذي ستُحوّل إليه العهدة');
-      if (custodySettleCategory && !categoryId) return setError('اختر بند المصروف');
-      if (cashTarget === 'warehouse' && !warehouseId) return setError('اختر المخزن');
-      if (cashTarget === 'external' && !categoryId) return setError('اختر بند المصروف الخارجي');
-      if (cashTarget === 'shipping' && !manifestId) return setError('اختر العربية');
+      if (!fe.check({
+        amount: noAmount,
+        treasuryId: needsTreasury && !treasuryId && 'اختر الخزنة',
+        partyId: !partyId && (
+          cashTarget === 'client' ? 'اختر العميل'
+          : cashTarget === 'supplier' ? 'اختر المورد'
+          : cashTarget === 'account' ? 'اختر الحساب'
+          : custodySettleClient && 'اختر العميل الذي ستُحوّل إليه العهدة'),
+        holderName: cashTarget === 'custody' && !holderName.trim() && 'اختر صاحب العهدة، أو أضفه من نفس الخانة',
+        categoryId: !categoryId && (custodySettleCategory ? 'اختر بند المصروف' : cashTarget === 'external' && 'اختر بند المصروف الخارجي'),
+        warehouseId: cashTarget === 'warehouse' && !warehouseId && 'اختر المخزن',
+        manifestId: cashTarget === 'shipping' && !manifestId && 'اختر العربية',
+      })) return;
       const dto: PostEntryDto = {
           type: 'cash', date, amount: Number(amount),
           cashDir, cashTarget,
@@ -467,31 +509,34 @@ export function EntryForm() {
       };
       const cur = dto.treasuryId ? treasuryCur : activeParty?.currency;
       const label = cashDirLabel(cashDir, cashTarget);
-      setReview({ dto, title: `${label.title} (${label.hint})`, amount: money(dto.amount, cur), rows: cashRows(dto) });
+      const title = `${label.title} (${label.hint})`;
+      setReview({ dto, title, amount: money(dto.amount, cur), rows: cashRows(dto), done: `تم تسجيل الحركة: ${title} ${money(dto.amount, cur)} ✓` });
       return;
     }
 
     // تحقّق قبل الإرسال للأنواع اللي مكانتش بتتحقّق (تحصيل/دفع لمورد/تحويل/تحصيل مجهول/تسوية)
-    if (!amount || Number(amount) <= 0) return setError('اكتب المبلغ');
-    if (type === 'collect') {
-      if (!partyId) return setError('اختر العميل');
-      if (!treasuryId) return setError('اختر الخزنة');
-    }
-    if (type === 'unknownCollect') {
-      if (!treasuryId) return setError('اختر الخزنة');
-    }
-    if (type === 'paySupplier') {
-      if (!partyId) return setError('اختر المورد');
-      if (!treasuryId) return setError('اختر الخزنة');
-    }
-    if (usdMismatch) return setError(usdMismatchMsg);
-    if (type === 'transfer') {
-      if (!treasuryId) return setError('اختر الخزنة المُحوِّل منها');
-      if (!treasuryId2) return setError('اختر الخزنة المُحوَّل إليها');
-      if (treasuryId === treasuryId2) return setError('لا يمكن التحويل لنفس الخزنة');
-    }
-    if (type === 'adjust') {
-      if (!partyId) return setError('اختر الحساب');
+    const transfer = type === 'transfer';
+    if (!fe.check({
+      partyId: !partyId && (type === 'collect' ? 'اختر العميل' : type === 'paySupplier' ? 'اختر المورد' : type === 'adjust' && 'اختر الحساب'),
+      treasuryId: !treasuryId
+        ? (transfer ? 'اختر الخزنة المُحوَّل منها' : ['collect', 'unknownCollect', 'paySupplier'].includes(type) && 'اختر الخزنة')
+        : usdMismatch && usdMismatchMsg,
+      treasuryId2: transfer && (!treasuryId2 ? 'اختر الخزنة المُحوَّل إليها' : treasuryId === treasuryId2 && 'لا يمكن التحويل لنفس الخزنة'),
+      amount: noAmount,
+      rate: diffCur && agentRate?.rate === null && NO_RATE,
+    })) return;
+
+    if (transfer) {
+      const to = treasuryNames?.find((t) => t.id === treasuryId2)?.name ?? '';
+      const total = money(Number(amount), treasuryCur);
+      refreshTreasury();
+      setReview({
+        dto: { type: 'transfer', date, amount: Number(amount), treasuryId, treasuryId2, note: note || undefined },
+        title: 'تحويل بين الخزائن', amount: total,
+        rows: [{ label: 'التاريخ', value: fmtDate(date) }, ...(note ? [{ label: 'البيان', value: note }] : [])],
+        done: `تم تحويل ${total} إلى ${to} ✓`,
+      });
+      return;
     }
 
     postEntry.mutate(
@@ -499,7 +544,6 @@ export function EntryForm() {
         type: type as EntryType, date, amount: Number(amount),
         partyId: type === 'expense' ? expensePartyId || undefined : ['collect', 'paySupplier', 'adjust'].includes(type) ? partyId : undefined,
         treasuryId: type !== 'adjust' ? treasuryId : undefined,
-        treasuryId2: type === 'transfer' ? treasuryId2 : undefined,
         categoryId: type === 'expense' ? categoryId : undefined,
         direction: type === 'adjust' ? direction : undefined,
         transferFee: (type === 'collect' || type === 'unknownCollect') && addFee ? Number(feeAmount) || undefined : undefined,
@@ -508,13 +552,7 @@ export function EntryForm() {
       },
       {
         onSuccess: () => {
-          // notification صغير للخزنة اللي اتحوّلها المبلغ
-          if (type === 'transfer') {
-            const dest = treasuryNames?.find((t) => t.id === treasuryId2)?.name;
-            setMsg(dest ? `✓ اتحوّل ${EGP(Number(amount))} لخزنة ${dest}` : 'تم التحويل ✓');
-          } else {
-            setMsg('تم تسجيل الحركة ✓');
-          }
+          setMsg('تم تسجيل الحركة ✓');
           reset();
         },
         onError: (e: any) => setError(e.message),
@@ -525,10 +563,10 @@ export function EntryForm() {
   return (
     <>
       <PageTitle title="الإدخال اليومي" subtitle="التحصيل، الدفع للموردين، المصاريف، التحويلات وتسوية الحسابات" />
-      <div className="card" onKeyDown={fieldNavKeyDown}>
+      <div className="card" onKeyDown={fieldNavKeyDown} ref={fe.root}>
         <div className="toolbar entry-tabs" style={{ padding: 14 }}>
           {allowedTabs.map((tb) => (
-            <button key={tb.t} className={`btn btn-sm ${type === tb.t ? 'btn-primary' : 'btn-ghost'}`} style={{ whiteSpace: 'nowrap' }} onClick={() => { setType(tb.t); setCashPicked(false); setError(''); setMsg(''); }}>{tb.label}</button>
+            <button key={tb.t} className={`btn btn-sm ${type === tb.t ? 'btn-primary' : 'btn-ghost'}`} style={{ whiteSpace: 'nowrap' }} onClick={() => { setType(tb.t); setCashPicked(false); setError(''); setMsg(''); fe.clear(); }}>{tb.label}</button>
           ))}
         </div>
 
@@ -569,7 +607,7 @@ export function EntryForm() {
                   )}
 
                   {cashTarget === 'custody' && (
-                    <Field label="صاحب العهدة">
+                    <Field label="صاحب العهدة" error={fe.at('holderName')}>
                       <PartyCombobox
                         parties={persons?.data ?? []}
                         value={holderId}
@@ -583,13 +621,13 @@ export function EntryForm() {
                   )}
 
                   {cashTarget === 'custody' && cashDir === 'in' && custodyDest === 'client' && (
-                    <Field label="العميل (تُحمّل عليه العهدة)">
+                    <Field label="العميل (تُحمّل عليه العهدة)" error={fe.at('partyId')}>
                       <PartyCombobox parties={clients?.data ?? []} value={partyId} onChange={setPartyId} role="CLIENT" />
                     </Field>
                   )}
 
                   {cashTarget === 'custody' && cashDir === 'in' && custodyDest === 'category' && (
-                    <Field label="بند المصروف" full>
+                    <Field label="بند المصروف" full error={fe.at('categoryId')}>
                       <Combobox options={byRecent(cats?.data ?? [], recent?.categories)} value={categoryId} onChange={setCategoryId} placeholder="اختر البند" />
                       <div style={{ marginTop: 8 }}>
                         <ExpenseCategoriesManager canManage addOnly />
@@ -598,7 +636,7 @@ export function EntryForm() {
                   )}
 
                   {(cashTarget === 'client' || cashTarget === 'supplier') && (
-                    <Field label={cashTarget === 'client' ? 'العميل' : 'المورد'}>
+                    <Field label={cashTarget === 'client' ? 'العميل' : 'المورد'} error={fe.at('partyId')}>
                       <PartyCombobox
                         parties={cashTarget === 'client' ? (clients?.data ?? []) : (suppliers?.data ?? [])}
                         value={partyId}
@@ -609,13 +647,13 @@ export function EntryForm() {
                   )}
 
                   {cashTarget === 'account' && (
-                    <Field label="الحساب">
+                    <Field label="الحساب" error={fe.at('partyId')}>
                       <PartyCombobox parties={allParties} value={partyId} onChange={setPartyId} role="CLIENT" />
                     </Field>
                   )}
 
                   {(cashTarget === 'warehouse' || cashTarget === 'goods') && (
-                    <Field label={cashTarget === 'warehouse' ? 'المخزن' : 'المخزن (اختياري)'}>
+                    <Field label={cashTarget === 'warehouse' ? 'المخزن' : 'المخزن (اختياري)'} error={fe.at('warehouseId')}>
                       <Combobox options={warehouses?.data ?? []} value={warehouseId} onChange={setWarehouseId} placeholder={cashTarget === 'goods' ? 'اختياري' : undefined} />
                     </Field>
                   )}
@@ -632,7 +670,7 @@ export function EntryForm() {
                   )}
 
                   {(cashTarget === 'warehouse' || cashTarget === 'external') && (
-                    <Field label={cashTarget === 'external' ? 'بند المصروف الخارجي' : 'بند مصروف المخزن'} full>
+                    <Field label={cashTarget === 'external' ? 'بند المصروف الخارجي' : 'بند مصروف المخزن'} full error={fe.at('categoryId')}>
                       <Combobox
                         options={byRecent((cats?.data ?? []).filter((c) => (c.group ?? 'WAREHOUSE') === (cashTarget === 'external' ? 'EXTERNAL' : 'WAREHOUSE')), recent?.categories)}
                         value={categoryId} onChange={setCategoryId}
@@ -675,7 +713,7 @@ export function EntryForm() {
                           <option value="OTHER">مصاريف</option>
                         </select>
                       </Field>
-                      <Field label="العربية" full>
+                      <Field label="العربية" full error={fe.at('manifestId')}>
                         <Combobox
                           options={(vehiclesPage?.data ?? []).map((m) => ({
                             id: m.id,
@@ -709,7 +747,7 @@ export function EntryForm() {
               )}
 
               {(type === 'collect' || type === 'paySupplier' || type === 'adjust') && (
-                <Field label={type === 'collect' ? 'العميل' : type === 'paySupplier' ? 'المورد' : 'الحساب'}>
+                <Field label={type === 'collect' ? 'العميل' : type === 'paySupplier' ? 'المورد' : 'الحساب'} error={fe.at('partyId')}>
                   <PartyCombobox
                     parties={type === 'adjust' ? [...(clients?.data ?? []), ...(suppliers?.data ?? []), ...(agents?.data ?? [])] : parties}
                     value={partyId}
@@ -720,7 +758,7 @@ export function EntryForm() {
               )}
 
               {type === 'partyTransfer' && (
-                <Field label="الوكيل">
+                <Field label="الوكيل" error={fe.at('forexAgentId')}>
                   <select value={forexAgentId} onChange={(e) => setForexAgentId(e.target.value)}>
                     <option value="">— اختر الوكيل —</option>
                     {(forexAgents ?? []).map((a) => (
@@ -732,14 +770,14 @@ export function EntryForm() {
 
               {type === 'balanceTransfer' && (
                 <>
-                  <Field label="الطرف الدائن (يُسجل له)">
+                  <Field label="الطرف الدائن (يُسجل له)" error={fe.at('partyId')}>
                     <PartyCombobox parties={allParties} value={partyId} onChange={setPartyId} role="CLIENT" />
                   </Field>
-                  <Field label="الطرف المدين (يُسجل عليه)">
+                  <Field label="الطرف المدين (يُسجل عليه)" error={fe.at('partyId2')}>
                     <PartyCombobox parties={allParties} value={partyId2} onChange={setPartyId2} role="CLIENT" />
                   </Field>
                   <div className="muted" style={{ fontSize: 12, gridColumn: '1/-1' }}>
-                    التحويل بيسجّل المبلغ <b>له</b> للطرف الأول و<b>عليه</b> للطرف التاني.
+                    يُسجَّل المبلغ <b>له</b> للطرف الأول، و<b>عليه</b> للطرف الثاني.
                   </div>
                 </>
               )}
@@ -761,14 +799,16 @@ export function EntryForm() {
 
               {type !== 'adjust' && type !== 'balanceTransfer' && !(type === 'cash' && cashTarget === 'account')
                 && !(type === 'cash' && cashTarget === 'custody' && cashDir === 'in' && (custodyDest === 'client' || custodyDest === 'category')) && (
-                <Field label={type === 'transfer' ? 'من حساب' : type === 'partyTransfer' ? 'من خزنة' : 'حساب الخزنة'}>
-                  <Combobox options={byRecent(treasury?.data ?? [], recent?.treasuries)} value={treasuryId} onChange={setTreasuryId} placeholder={type === 'partyTransfer' ? 'اختياري…' : undefined} />
+                <Field label={type === 'transfer' ? 'من حساب' : type === 'partyTransfer' ? 'من خزنة' : 'حساب الخزنة'} error={fe.at('treasuryId') ?? (usdMismatch ? usdMismatchMsg : undefined)}>
+                  <Combobox options={byRecent(treasury?.data ?? [], recent?.treasuries)} value={treasuryId} onChange={setTreasuryId} />
+                  {type === 'transfer' && treasuryId && <TreasuryBalance account={fromAccount} />}
                 </Field>
               )}
 
               {type === 'transfer' && (
-                <Field label="إلى حساب (أي خزينة)">
+                <Field label="إلى حساب (أي خزنة)" error={fe.at('treasuryId2')}>
                   <Combobox options={treasuryNames ?? []} value={treasuryId2} onChange={setTreasuryId2} />
+                  {treasuryId2 && treasuryNames && <TreasuryBalance account={toAccount} />}
                 </Field>
               )}
 
@@ -781,11 +821,10 @@ export function EntryForm() {
                 </Field>
               )}
 
-              <Field label={usdPay ? 'المبلغ (ج.م)' : diffCur ? `المبلغ (${treasuryCur})` : selPartyCur === 'USD' ? 'المبلغ ($)' : 'المبلغ'}>
+              <Field label={usdPay ? 'المبلغ (ج.م)' : diffCur ? `المبلغ (${treasuryCur})` : selPartyCur === 'USD' ? 'المبلغ ($)' : 'المبلغ'} error={fe.at('amount') ?? fe.at('rate')}>
                 <MoneyInput value={amount} onChange={setAmount} placeholder="0.00" />
                 {(usdPay || diffCur) && <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>يُحسب بسعر صرف الوكيل في تاريخ الحركة.</div>}
               </Field>
-              {usdMismatch && <div className="err-text" style={{ gridColumn: '1/-1' }}>{usdMismatchMsg}</div>}
               {activeParty && (
                 // يفتح كشف الحساب في نافذة فوق الصفحة، فتبقى الحركة كما هي
                 <button type="button" className="party-balance" disabled={!can('ledger')} onClick={() => goTo(`/ledger?p=${activeParty.id}`)}>
@@ -796,7 +835,7 @@ export function EntryForm() {
               <Field label="البيان" full><input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
               {type === 'collect' && (
                 <Field label="ملاحظة تظهر للعميل (اختياري)" full>
-                  <input value={clientNote} onChange={(e) => setClientNote(e.target.value)} placeholder="من غيرها العميل بيشوف: استلام نقدية" />
+                  <input value={clientNote} onChange={(e) => setClientNote(e.target.value)} placeholder="بدونها يظهر للعميل: استلام نقدية" />
                 </Field>
               )}
             </div>}
@@ -820,8 +859,9 @@ export function EntryForm() {
 
       {review && (
         <CashReviewModal
-          title={review.title} amount={review.amount} rows={review.rows} error={error} saving={postEntry.isPending}
-          onConfirm={confirmCash} onEdit={() => { setReview(null); setError(''); }}
+          title={review.title} amount={review.amount} rows={review.rows}
+          legs={review.dto.type === 'transfer' ? transferLegs() : undefined} error={error} saving={postEntry.isPending}
+          onConfirm={confirmReview} onEdit={() => { setReview(null); setError(''); }}
         />
       )}
 

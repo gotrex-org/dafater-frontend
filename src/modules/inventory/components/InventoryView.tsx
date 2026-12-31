@@ -1,5 +1,6 @@
 'use client';
 
+import { matchesAr } from '@/lib/arabicSearch';
 import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { EGP, QTY } from '@/lib/format';
@@ -58,7 +59,7 @@ function NameCell({ row, canEdit }: { row: StockRow; canEdit: boolean }) {
         />
         <button className="btn btn-primary btn-sm" style={{ padding: '2px 8px' }} onClick={save} disabled={updateProduct.isPending}>✓</button>
         <button className="btn btn-ghost btn-sm" style={{ padding: '2px 8px' }} onClick={() => { setVal(row.name); setErr(''); setEditing(false); }}>×</button>
-        {err && <span className="err-text" style={{ fontSize: 11 }}>{err}</span>}
+        {err && <span className="err-text" style={{ fontSize: 'var(--f11)' }}>{err}</span>}
       </span>
     );
   }
@@ -171,7 +172,7 @@ export function InventoryView() {
 
   const filtered = useMemo(() =>
     rows
-      .filter((r) => r.name.includes(q) && (q.trim() ? true : r.qty !== 0))
+      .filter((r) => matchesAr(r.name, q) && (q.trim() ? true : r.qty !== 0))
       .sort((a, b) => {
         switch (sort) {
           case 'qtyDesc':   return b.qty - a.qty;

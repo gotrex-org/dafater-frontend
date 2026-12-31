@@ -122,10 +122,10 @@ function VehiclesTable({ partner, rows, isAdmin, archive }: {
             <tr key={v.id} style={!v.approved ? { background: 'var(--accent-soft)' } : undefined}>
               <td>
                 <b>{shippingTitle(v)}</b>
-                <div className="muted" style={{ fontSize: 11 }}>
+                <div className="muted" style={{ fontSize: 'var(--f11)' }}>
                   كشف #{v.no}{v.invoiceNo ? ` — فاتورة #${v.invoiceNo}` : ''}
                 </div>
-                {v.posting && <span className="pill" style={{ fontSize: 10 }}>ترحيل #{v.posting.no}</span>}
+                {v.posting && <span className="pill" style={{ fontSize: 'var(--f10)' }}>ترحيل #{v.posting.no}</span>}
               </td>
               <td>{fmtDate(v.date)}</td>
               <td>{v.clientName || '—'}</td>
@@ -188,8 +188,8 @@ function AmountCell({ partner, vehicle }: { partner: Partner; vehicle: ShippingV
   return (
     <div style={{ minWidth: 120 }}>
       <MoneyInput value={value} onChange={(v) => { setValue(v); setError(''); }} onBlur={save} placeholder="0.00" />
-      {!vehicle.approved && <div className="muted" style={{ fontSize: 11, marginTop: 2 }}>بانتظار الموافقة</div>}
-      {error && <div className="err-text" style={{ fontSize: 11, marginTop: 2 }}>{error}</div>}
+      {!vehicle.approved && <div className="muted" style={{ fontSize: 'var(--f11)', marginTop: 2 }}>بانتظار الموافقة</div>}
+      {error && <div className="err-text" style={{ fontSize: 'var(--f11)', marginTop: 2 }}>{error}</div>}
     </div>
   );
 }
@@ -270,7 +270,7 @@ export function ShippingPicker({ partner }: { partner: Partner }) {
                   </td>
                   <td>
                     <b>{shippingTitle(v)}</b>
-                    <div className="muted" style={{ fontSize: 11 }}>
+                    <div className="muted" style={{ fontSize: 'var(--f11)' }}>
                       كشف #{v.no}{v.invoiceNo ? ` — فاتورة #${v.invoiceNo}` : ''}
                     </div>
                   </td>

@@ -16,7 +16,8 @@ async function captureSheet(el: HTMLElement): Promise<HTMLCanvasElement> {
   }
 }
 
-export async function downloadElementAsPdf(el: HTMLElement, filename: string) {
+/** ملف PDF من عنصر في الصفحة، للحفظ أو المشاركة. */
+export async function elementToPdf(el: HTMLElement, filename: string): Promise<File> {
   const jspdf = await import('jspdf');
   const JsPDF = (jspdf as any).jsPDF || (jspdf as any).default;
 
@@ -29,9 +30,22 @@ export async function downloadElementAsPdf(el: HTMLElement, filename: string) {
   const ratio = Math.min(pageW / canvas.width, pageH / canvas.height);
   const w = canvas.width * ratio;
   const h = canvas.height * ratio;
-  pdf.addImage(img, 'PNG', (pageW - w) / 2, 0, w, h);
-  pdf.save(filename.endsWith('.pdf') ? filename : `${filename}.pdf`);
+  pdf.addImage(img, 'PNG', (pageW - w) / 2, 0, w, h, undefined, 'FAST'); // ضغط بدون فقد، الملف يُرسل على واتساب
+  return new File([pdf.output('blob')], filename.endsWith('.pdf') ? filename : `${filename}.pdf`, { type: 'application/pdf' });
 }
+
+export function savePdf(file: File) {
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = file.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+export const downloadElementAsPdf = async (el: HTMLElement, filename: string) => savePdf(await elementToPdf(el, filename));
 
 // Print the element as a single A4 page: render it to one image and print that image
 // (scaled to fit one page) via a hidden iframe — so it never spills to a second page.

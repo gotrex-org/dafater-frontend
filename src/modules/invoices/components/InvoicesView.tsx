@@ -9,6 +9,7 @@ import { PageTitle, DataTable, SegmentedControl, SearchInput, type Column } from
 import { useInvoiceEditRequests, useInvoices, useSetInvoiceArchived } from '../hooks';
 import { InvoiceEditRequests } from './InvoiceEditRequests';
 import type { Invoice, InvoiceKind } from '../dtos';
+import { DraftsButton } from '../../drafts/components/DraftsButton';
 import { InvoiceEditor } from './InvoiceEditor';
 import { InvoiceDetail } from './InvoiceDetail';
 import { ReturnsView } from '../../returns/components/ReturnsView';
@@ -34,16 +35,15 @@ export function InvoicesView() {
   const [search, setSearch] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  // عرض الأرشيف: بيجيب المؤرشفة كمان وبيفلترها هنا، عشان الشاشة تبقى الأرشيف وحده.
   const [showArchive, setShowArchive] = useState(false);
   const canCreate = kind === 'SALE' ? can('invoices.createSale') : can('invoices.createPurchase');
   const setArchived = useSetInvoiceArchived();
   const { page, setPage, pageSize, setPageSize } = useTableState();
   const { data, isLoading } = useInvoices({
     kind, page, pageSize, search: search || undefined, from: from || undefined, to: to || undefined,
-    includeHidden: showArchive || undefined,
+    archived: showArchive || undefined,
   });
-  const rows = (data?.data ?? []).filter((inv) => !!inv.hidden === showArchive);
+  const rows = data?.data ?? [];
 
   const openNew = () => open({
     title: kind === 'SALE' ? 'فاتورة بيع جديدة' : 'فاتورة شراء جديدة',
@@ -78,7 +78,7 @@ export function InvoicesView() {
   }
 
   const columns: Column<Invoice>[] = [
-    { header: 'رقم', cell: (inv) => <span>{inv.no} {inv.fake && <span className="pill" style={{ background: 'var(--debit)', color: '#fff', fontSize: 10 }}>وهمية</span>}{inv.pending && <span className="pill" style={{ background: '#b98a2e', color: '#fff', fontSize: 10 }}>معلقة</span>}</span> },
+    { header: 'رقم', cell: (inv) => <span>{inv.no} {inv.fake && <span className="pill" style={{ background: 'var(--debit)', color: '#fff', fontSize: 'var(--f10)' }}>وهمية</span>}{inv.pending && <span className="pill" style={{ background: '#b98a2e', color: '#fff', fontSize: 'var(--f10)' }}>معلقة</span>}</span> },
     { header: 'التاريخ', cell: (inv) => fmtDate(inv.date) },
     { header: kind === 'SALE' ? 'العميل' : 'المورد', cell: (inv) => inv.party?.name },
     { header: 'المخزن', cell: (inv) => inv.warehouse?.name, className: 'muted' },
@@ -91,7 +91,7 @@ export function InvoicesView() {
       cell: (inv: Invoice) => (
         <button
           className="btn btn-ghost btn-sm"
-          style={{ fontSize: 11, whiteSpace: 'nowrap' }}
+          style={{ fontSize: 'var(--f11)', whiteSpace: 'nowrap' }}
           disabled={setArchived.isPending}
           onClick={(e) => { e.stopPropagation(); setArchived.mutate({ id: inv.id, archived: !showArchive }); }}
         >
@@ -123,6 +123,7 @@ export function InvoicesView() {
         <button className={`btn btn-sm ${showArchive ? 'btn-primary' : 'btn-ghost'}`} onClick={() => { setShowArchive((v) => !v); setPage(1); }}>
           {showArchive ? '← رجوع للفواتير' : 'الأرشيف'}
         </button>
+        <DraftsButton type="invoice" />
         {canCreate && !showArchive && <button className="btn btn-primary btn-sm sp" onClick={openNew}>+ فاتورة جديدة</button>}
       </div>
       <div className="toolbar" style={{ marginTop: 6, flexWrap: 'wrap' }}>

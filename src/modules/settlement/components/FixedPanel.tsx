@@ -127,8 +127,8 @@ function ItemsTable({ partner, rows, isAdmin, archive }: {
               <td><b>{v.productName}</b></td>
               <td>
                 {docLabel(v.kind, v.invoiceNo)}
-                <div className="muted" style={{ fontSize: 11 }}>{v.supplierName || '—'}</div>
-                {v.posting && <span className="pill" style={{ fontSize: 10 }}>ترحيل #{v.posting.no}</span>}
+                <div className="muted" style={{ fontSize: 'var(--f11)' }}>{v.supplierName || '—'}</div>
+                {v.posting && <span className="pill" style={{ fontSize: 'var(--f10)' }}>ترحيل #{v.posting.no}</span>}
               </td>
               <td>{fmtDate(v.date)}</td>
               <td className="muted" style={{ fontSize: 12 }}>{v.buyer || '—'}</td>
@@ -139,7 +139,7 @@ function ItemsTable({ partner, rows, isAdmin, archive }: {
                   : (
                     <>
                       {QTY(v.qty)}
-                      {v.partial && <div className="muted" style={{ fontSize: 11 }}>من {QTY(v.docQty)}</div>}
+                      {v.partial && <div className="muted" style={{ fontSize: 'var(--f11)' }}>من {QTY(v.docQty)}</div>}
                     </>
                   )}
               </td>
@@ -215,8 +215,8 @@ function QtyCell({ partner, item }: { partner: Partner; item: FixedItem }) {
         onBlur={save}
         placeholder={`الكل (${QTY(item.docQty)})`}
       />
-      <div className="muted" style={{ fontSize: 11, marginTop: 2 }}>من {QTY(item.docQty)}</div>
-      {error && <div className="err-text" style={{ fontSize: 11, marginTop: 2 }}>{error}</div>}
+      <div className="muted" style={{ fontSize: 'var(--f11)', marginTop: 2 }}>من {QTY(item.docQty)}</div>
+      {error && <div className="err-text" style={{ fontSize: 'var(--f11)', marginTop: 2 }}>{error}</div>}
     </div>
   );
 }
@@ -274,9 +274,9 @@ function RateCell({ partner, item }: { partner: Partner; item: FixedItem }) {
         />
       </div>
       {mode === 'percent' && item.value == null && (
-        <div className="muted" style={{ fontSize: 11, marginTop: 2 }}>مستند بالدولار غير مسعّر. لن تُحسب النسبة حتى يُسعَّر.</div>
+        <div className="muted" style={{ fontSize: 'var(--f11)', marginTop: 2 }}>مستند بالدولار غير مسعّر. لن تُحسب النسبة حتى يُسعَّر.</div>
       )}
-      {error && <div className="err-text" style={{ fontSize: 11, marginTop: 2 }}>{error}</div>}
+      {error && <div className="err-text" style={{ fontSize: 'var(--f11)', marginTop: 2 }}>{error}</div>}
     </div>
   );
 }
@@ -388,7 +388,7 @@ export function FixedPicker({ partner }: { partner: Partner }) {
                       {it.selected ? (
                         <>
                           {QTY(it.chosenQty ?? it.qty)}
-                          {it.chosenQty != null && <div className="muted" style={{ fontSize: 11 }}>من {QTY(it.qty)}</div>}
+                          {it.chosenQty != null && <div className="muted" style={{ fontSize: 'var(--f11)' }}>من {QTY(it.qty)}</div>}
                         </>
                       ) : checked[k] ? (
                         <div style={{ minWidth: 110 }}>
@@ -397,7 +397,7 @@ export function FixedPicker({ partner }: { partner: Partner }) {
                             onChange={(v) => setQtys((p) => ({ ...p, [k]: v }))}
                             placeholder={`الكل (${QTY(it.qty)})`}
                           />
-                          <div className="muted" style={{ fontSize: 11, marginTop: 2 }}>من {QTY(it.qty)}</div>
+                          <div className="muted" style={{ fontSize: 'var(--f11)', marginTop: 2 }}>من {QTY(it.qty)}</div>
                         </div>
                       ) : QTY(it.qty)}
                     </td>

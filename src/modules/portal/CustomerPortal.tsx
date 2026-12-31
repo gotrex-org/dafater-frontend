@@ -969,7 +969,7 @@ function LedgerGroupBox({ rows, lines, groupBy, q, variant, onOpenInvoice }: {
               <span>
                 {l.name}
                 {l.qty != null && <span className="muted num"> · {l.qty} × {EGP(l.price ?? 0)}</span>}
-                {lineSource(l) && <span className="muted" style={{ display: 'block', fontSize: 11, fontWeight: 400 }}>{lineSource(l)}</span>}
+                {lineSource(l) && <span className="muted" style={{ display: 'block', fontSize: 'var(--f11)', fontWeight: 400 }}>{lineSource(l)}</span>}
               </span>
               <span className="num">{EGP(l.amount)}</span>
             </div>
@@ -1008,13 +1008,13 @@ function LedgerGroupBox({ rows, lines, groupBy, q, variant, onOpenInvoice }: {
                 {l.charge ? (
                   <td colSpan={3} style={{ padding: '7px 14px', fontWeight: 700 }}>
                     {l.name}
-                    {lineSource(l) && <span className="muted" style={{ fontSize: 11, fontWeight: 400, marginInlineStart: 8 }}>{lineSource(l)}</span>}
+                    {lineSource(l) && <span className="muted" style={{ fontSize: 'var(--f11)', fontWeight: 400, marginInlineStart: 8 }}>{lineSource(l)}</span>}
                   </td>
                 ) : (
                   <>
                     <td style={{ padding: '7px 14px', fontWeight: 700 }}>
                       {l.name}
-                      {lineSource(l) && <span className="muted" style={{ fontSize: 11, fontWeight: 400, marginInlineStart: 8 }}>{lineSource(l)}</span>}
+                      {lineSource(l) && <span className="muted" style={{ fontSize: 'var(--f11)', fontWeight: 400, marginInlineStart: 8 }}>{lineSource(l)}</span>}
                     </td>
                     <td className="num" style={{ padding: '7px 8px' }}>{l.qty}</td>
                     <td className="num" style={{ padding: '7px 8px' }}>× {EGP(l.price ?? 0)}</td>
@@ -1225,7 +1225,7 @@ function ManifestRow({ m, expanded, onToggle, onArchive, archiveLabel, onPrint }
         <td>
           <button
             className="btn btn-ghost btn-sm"
-            style={{ fontSize: 11, whiteSpace: 'nowrap' }}
+            style={{ fontSize: 'var(--f11)', whiteSpace: 'nowrap' }}
             onClick={(e) => { e.stopPropagation(); onArchive(); }}
           >
             {archiveLabel}
@@ -1236,7 +1236,7 @@ function ManifestRow({ m, expanded, onToggle, onArchive, archiveLabel, onPrint }
         <tr>
           <td colSpan={7} style={{ padding: 0, background: 'var(--bg-soft)' }}>
             <div style={{ padding: '10px 16px' }}>
-              <table style={{ width: '100%', fontSize: 13.5 }}>
+              <table style={{ width: '100%', fontSize: 'var(--f135)' }}>
                 <thead>
                   <tr><th style={{ textAlign: 'right', width: 90 }}>الكمية</th><th style={{ textAlign: 'right' }}>الصنف</th></tr>
                 </thead>

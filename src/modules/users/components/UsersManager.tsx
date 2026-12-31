@@ -1,5 +1,6 @@
 'use client';
 
+import { matchesAr } from '@/lib/arabicSearch';
 import { useState } from 'react';
 import { Field, Combobox } from '@/components/common';
 import { PERMISSIONS } from '@/lib/permissions';
@@ -88,7 +89,7 @@ function MultiSelectPicker({ value, onChange, allItems, title, unitLabel, emptyH
   const [search, setSearch] = useState('');
   const [showAdd, setShowAdd] = useState(false);
   const selected = allItems.filter((c) => value.includes(c.id));
-  const available = allItems.filter((c) => !value.includes(c.id) && (!search || c.name.includes(search)));
+  const available = allItems.filter((c) => !value.includes(c.id) && matchesAr(c.name, search));
 
   return (
     <div style={{ border: '1px solid var(--line)', borderRadius: 8, padding: 12 }}>
@@ -117,7 +118,7 @@ function MultiSelectPicker({ value, onChange, allItems, title, unitLabel, emptyH
         <p className="muted" style={{ fontSize: 13, margin: 0 }}>{emptyHint}</p>
       )}
       {selected.length > 0 && (
-        <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ borderBottom: '1.5px solid var(--line)' }}>
               <th style={{ textAlign: 'right', padding: '4px 8px', fontWeight: 600, color: 'var(--muted)' }}>{unitLabel}</th>

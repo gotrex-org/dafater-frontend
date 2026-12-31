@@ -24,6 +24,15 @@ type Sub = 'invoices' | 'pick' | 'trucks' | 'pickTrucks' | 'prices' | 'supplier'
 
 const LAST_KEY = 'dafater-settlement-name';
 
+// فتح قسم معين لاسم معين من لوحة «المطلوب منك اليوم»، والشاشة مفتوحة أو ستُفتح الآن
+interface Target { partnerId: string; sub: 'invoices' | 'shipping' }
+const TARGET_EVENT = 'dafater:settlement-target';
+let pendingTarget: Target | null = null;
+export function showSettlement(t: Target) {
+  pendingTarget = t;
+  window.dispatchEvent(new Event(TARGET_EVENT));
+}
+
 /** رقم العربية (رأس + مقطورة) من كشف العربية، وإلا رقم الفاتورة. */
 function vehicleTitle(v: Vehicle) {
   return v.vehicleNo || v.vehicleLabel || `فاتورة #${v.invoiceNo}`;
@@ -37,6 +46,22 @@ export function SettlementView() {
   const [sub, setSub] = useState<Sub>('invoices');
   const [openVehicle, setOpenVehicle] = useState<string | null>(null);
   const [openTruck, setOpenTruck] = useState<string | null>(null);
+
+  useEffect(() => {
+    const show = () => {
+      if (!pendingTarget) return;
+      const { partnerId, sub: target } = pendingTarget;
+      pendingTarget = null;
+      setPicked(partnerId);
+      setTab('settlement');
+      setSub(target);
+      setOpenVehicle(null);
+      setOpenTruck(null);
+    };
+    show();
+    window.addEventListener(TARGET_EVENT, show);
+    return () => window.removeEventListener(TARGET_EVENT, show);
+  }, []);
 
   // أول اسم، أو الاسم المختار في المرة السابقة
   useEffect(() => {
@@ -417,17 +442,17 @@ function VehiclesTable(
             >
               <td>
                 <b>{vehicleTitle(v)}</b>
-                {v.vehicleNo && <div className="muted" style={{ fontSize: 11 }}>فاتورة #{v.invoiceNo}</div>}
+                {v.vehicleNo && <div className="muted" style={{ fontSize: 'var(--f11)' }}>فاتورة #{v.invoiceNo}</div>}
                 {/* تنبيه أحمر واضح: الفاتورة كلها لا تُحسب حتى تُسعَّر أصنافها */}
                 {v.unpricedCount > 0 && (
-                  <div style={{ fontSize: 11, color: 'var(--debit)', fontWeight: 700 }}>
+                  <div style={{ fontSize: 'var(--f11)', color: 'var(--debit)', fontWeight: 700 }}>
                     {v.noPricePeriod
                       ? 'لا توجد قائمة أسعار لتاريخ الفاتورة — الفاتورة غير محسوبة'
                       : `${v.unpricedCount} صنف بدون سعر — الفاتورة غير محسوبة`}
                   </div>
                 )}
                 {!v.unpricedCount && !!v.warnings.length && (
-                  <div style={{ fontSize: 11, color: 'var(--debit)' }}>{v.warnings.length} تنبيه</div>
+                  <div style={{ fontSize: 'var(--f11)', color: 'var(--debit)' }}>{v.warnings.length} تنبيه</div>
                 )}
               </td>
               <td>{fmtDate(v.date)}</td>

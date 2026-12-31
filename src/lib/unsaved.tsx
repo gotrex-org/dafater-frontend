@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect } from 'react';
-import { WindowedContext } from './windowed';
+import { isLeaving } from './drafts';
 
 interface UnsavedCtx {
   isDirty: boolean;
@@ -16,6 +16,7 @@ export function UnsavedProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!isDirty) return;
     const handler = (e: BeforeUnloadEvent) => {
+      if (isLeaving()) return;
       e.preventDefault();
       e.returnValue = '';
     };
@@ -32,10 +33,8 @@ export function useUnsaved() {
 
 export function useWarnOnLeave(isDirty: boolean) {
   const { setDirty } = useUnsaved();
-  // A windowed editor survives navigation on purpose — don't flag the app as dirty.
-  const windowed = useContext(WindowedContext);
   useEffect(() => {
-    setDirty(isDirty && !windowed);
+    setDirty(isDirty);
     return () => setDirty(false);
-  }, [isDirty, windowed, setDirty]);
+  }, [isDirty, setDirty]);
 }

@@ -219,13 +219,13 @@ function ContractorPage({ id, onBack }: { id: string; onBack: () => void }) {
                     <td>
                       {trip ? <b>{trip.name}</b> : <span>دفعة{r.treasury ? ` من ${r.treasury.name}` : ''}</span>}
                       {trip?.loads.map((l, i) => (
-                        <div key={i} className="muted" style={{ fontSize: 11.5 }}>
+                        <div key={i} className="muted" style={{ fontSize: 'var(--f115)' }}>
                           {l.product?.name ?? 'صنف محذوف'} · <span className="num">{QTY(l.qty)}</span> كرتونة
                           {l.invoice ? <> · فاتورة شراء <span className="num">#{l.invoice.no}</span></> : ' · فاتورة محذوفة'}
                           {' · '}<span className="num">{EGP(l.amount)}</span>
                         </div>
                       ))}
-                      {(trip ? trip.note : r.note) && <div className="muted" style={{ fontSize: 11.5 }}>{trip ? trip.note : r.note}</div>}
+                      {(trip ? trip.note : r.note) && <div className="muted" style={{ fontSize: 'var(--f115)' }}>{trip ? trip.note : r.note}</div>}
                     </td>
                     <td className="num">{trip ? QTY(trip.cartons) : '—'}</td>
                     <td className="num muted">{trip && trip.cartons > 0 ? EGP(trip.amount / trip.cartons) : '—'}</td>

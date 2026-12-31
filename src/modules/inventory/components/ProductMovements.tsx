@@ -1,5 +1,6 @@
 'use client';
 
+import { matchesAr } from '@/lib/arabicSearch';
 import { useState } from 'react';
 import { EGP, QTY, USD, fmtDate } from '@/lib/format';
 import { PageTitle, DataTable, Spinner, SegmentedControl, Combobox, StatsGrid, StatCard, type Column } from '@/components/common';
@@ -59,7 +60,7 @@ export function ProductMovements({ productId, name, onBack, backLabel = 'رجو�
   const persons = Array.from(new Set(inPeriod.map((r) => r.party).filter(Boolean))).map((n) => ({ id: n as string, name: n as string }));
   const filtered = inPeriod.filter((r) =>
     (tab === 'all' || (tab === 'in' && IN_KINDS.has(r.kind)) || (tab === 'out' && !IN_KINDS.has(r.kind))) &&
-    (!q.trim() || (r.party ?? '').includes(q.trim())),
+    matchesAr(r.party, q),
   );
 
   const cols: Column<ProductMovement>[] = [
@@ -69,7 +70,7 @@ export function ProductMovements({ productId, name, onBack, backLabel = 'رجو�
       cell: (r) => (
         <span className={IN_KINDS.has(r.kind) ? 'cre' : 'deb'}>
           {KIND_LABEL[r.kind]}
-          {r.fake && <span className="muted" style={{ fontSize: 11 }}> (وهمية)</span>}
+          {r.fake && <span className="muted" style={{ fontSize: 'var(--f11)' }}> (وهمية)</span>}
         </span>
       ),
     },
@@ -80,7 +81,7 @@ export function ProductMovements({ productId, name, onBack, backLabel = 'رجو�
       header: 'السعر بالمصري',
       cell: (r) => {
         if (r.price == null) return <span className="muted">—</span>;
-        const usd = r.currency === 'USD' ? <span className="muted" style={{ fontSize: 11, display: 'block' }}>({USD(r.price)})</span> : null;
+        const usd = r.currency === 'USD' ? <span className="muted" style={{ fontSize: 'var(--f11)', display: 'block' }}>({USD(r.price)})</span> : null;
         if (r.priceEgp == null) return <span className="deb" style={{ fontSize: 12 }}>غير مسعّر{usd}</span>;
         return <>{EGP(r.priceEgp)}{usd}</>;
       },

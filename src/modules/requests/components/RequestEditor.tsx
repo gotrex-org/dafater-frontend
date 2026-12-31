@@ -26,11 +26,8 @@ export function RequestEditor({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState('');
 
   const isDirty = !!(clientId || items.some((it) => !!(it.name || it.qty)));
-  useNavigationGuard(isDirty);
-  const handleClose = () => {
-    if (isDirty && !window.confirm('في بيانات لم تُحفظ — هل تريد المغادرة بدون حفظ؟')) return;
-    onClose();
-  };
+  const confirmClose = useNavigationGuard(isDirty);
+  const handleClose = () => confirmClose(onClose);
 
   const setItem = (i: number, patch: Partial<RequestItem>) =>
     setItems((its) => its.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));

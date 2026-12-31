@@ -128,10 +128,10 @@ export function TrialBalance({ onOpenParty }: { onOpenParty: (uid: string) => vo
                     >
                       <td>
                         <b>{isCustody ? `${open ? '▾' : '▸'} ${a.name}` : a.name}</b>
-                        {isCustody && <span className="pill" style={{ marginInlineStart: 6, opacity: 0.75, fontSize: 10 }}>{holders.length} صاحب عهدة</span>}
+                        {isCustody && <span className="pill" style={{ marginInlineStart: 6, opacity: 0.75, fontSize: 'var(--f10)' }}>{holders.length} صاحب عهدة</span>}
                         {a.currency === 'USD' && <span className="pill" style={{ marginInlineStart: 6 }}>دولار{a.rate > 0 ? ` @ ${EGP(a.rate)}` : ''}</span>}
-                        {a.archived && <span className="pill" style={{ marginInlineStart: 6, fontSize: 10, color: 'var(--debit)' }}>مؤرشف</span>}
-                        {a.unpricedUsd > 1e-9 && <span className="pill" style={{ marginInlineStart: 6, fontSize: 10 }} title="جزء لم تقابله دفعة دولار من الوكيل، مقيّم بآخر سعر">≈ فيه غير مسعّر</span>}
+                        {a.archived && <span className="pill" style={{ marginInlineStart: 6, fontSize: 'var(--f10)', color: 'var(--debit)' }}>مؤرشف</span>}
+                        {a.unpricedUsd > 1e-9 && <span className="pill" style={{ marginInlineStart: 6, fontSize: 'var(--f10)' }} title="جزء لم تقابله دفعة دولار من الوكيل، مقيّم بآخر سعر">≈ فيه غير مسعّر</span>}
                       </td>
                       <td className="muted">{roleText(a)}</td>
                       <td className="num deb">{cell(a.egp, usd, 'deb')}</td>
@@ -182,7 +182,7 @@ export function TrialBalance({ onOpenParty }: { onOpenParty: (uid: string) => vo
                   <td>
                     <b>{w.name}</b>
                     {w.negativeItems > 0 && (
-                      <span className="pill" style={{ marginInlineStart: 6, fontSize: 10, color: 'var(--debit)' }} title="بيع قبل الشراء — يُحسب عند تسجيل الشراء">
+                      <span className="pill" style={{ marginInlineStart: 6, fontSize: 'var(--f10)', color: 'var(--debit)' }} title="بيع قبل الشراء — يُحسب عند تسجيل الشراء">
                         {w.negativeItems} صنف رصيده سالب خارج القيمة
                       </span>
                     )}

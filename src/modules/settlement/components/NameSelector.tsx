@@ -71,11 +71,11 @@ export function NameSelector({
                   }}
                 />
                 {p.name}
-                {!p.active && <span className="muted" style={{ fontSize: 11, fontWeight: 600 }}>موقوف</span>}
+                {!p.active && <span className="muted" style={{ fontSize: 'var(--f11)', fontWeight: 600 }}>موقوف</span>}
               </div>
               {/* المورد يظهر فقط عند تحديده */}
               {!!p.suppliers.length && (
-                <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>{p.suppliers[0].name}</div>
+                <div className="muted" style={{ fontSize: 'var(--f11)', marginTop: 4 }}>{p.suppliers[0].name}</div>
               )}
               <div className="num" style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>
                 {methodLabel(p)}

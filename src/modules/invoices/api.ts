@@ -8,8 +8,8 @@ import type {
 
 export interface InvoiceListParams extends ListParams {
   kind?: InvoiceKind;
-  /** true = هات المؤرشفة كمان (شاشة الأرشيف). الافتراضي بيستبعدها. */
-  includeHidden?: boolean;
+  /** true = المؤرشفة وحدها (شاشة الأرشيف). الافتراضي يستبعدها. */
+  archived?: boolean;
 }
 
 export const invoicesApi = {

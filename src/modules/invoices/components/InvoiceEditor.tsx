@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { money, EGP, todayISO, QTY } from '@/lib/format';
-import { useNavigationGuard } from '@/lib/useNavigationGuard';
+import { useDraft } from '@/lib/useDraft';
+import { useFormErrors } from '@/lib/useFormErrors';
+import type { StoredDraft } from '@/lib/drafts';
 import { fieldNavKeyDown } from '@/lib/field-nav';
-import { PageTitle, Field, Combobox, MoneyInput, withCurrent } from '@/components/common';
+import { PageTitle, Field, CellField, Combobox, MoneyInput, withCurrent } from '@/components/common';
 import { useAllParties } from '../../parties/hooks';
 import { partiesApi } from '../../parties/api';
 import { useAllProducts, useCreateProduct, useUpdateProduct, useLastPrices } from '../../products/hooks';
@@ -19,7 +21,7 @@ import { PartyCombobox } from './PartyCombobox';
 import { CommissionPicker } from './CommissionPicker';
 import { useChargeTypes } from '../../charge-types/hooks';
 import type { Invoice, InvoiceKind } from '../dtos';
-import type { InvoiceDraft } from '../draftTypes';
+import { invoiceBase, invoiceToState, type InvoiceDraft, type InvoiceDraftState } from '../draftTypes';
 
 interface Line {
   _key: number; productId: string; qty: string; price: string;
@@ -30,14 +32,13 @@ interface Line {
   commQty: string; commPrice: string; commPartyId: string; // عمولة = عدد × سعر لمين
   showFreight?: boolean; showTea?: boolean; showComm?: boolean; // أي إضافات مفعّلة من زر الثلاث نقاط
   bnd?: boolean;
+  auto?: boolean; // صنف مثبت نزل تلقائياً
 }
 // سطر بند شحن (نولون/تحميل/شفتنة…) — جدول منفصل عن الأصناف ولا يؤثر على المخزون.
 interface ChargeLine { _key: number; chargeTypeId: string; qty: string; price: string; note: string; manifestId?: string }
 let _nextKey = 0;
 const blankLine = (): Line => ({ _key: _nextKey++, productId: '', qty: '', price: '', freight: '', freightTreasuryId: '', freightNote: '', tea: '', teaTreasuryId: '', teaNote: '', commQty: '', commPrice: '', commPartyId: '' });
 const blankCharge = (chargeTypeId = ''): ChargeLine => ({ _key: _nextKey++, chargeTypeId, qty: '1', price: '', note: '' });
-let _draftSeq = 0;
-const newDraftId = () => `draft_${++_draftSeq}_${Date.now()}`;
 
 interface Props {
   kind: InvoiceKind;
@@ -45,17 +46,15 @@ interface Props {
   /** when editing an existing invoice */
   invoice?: Invoice;
   onUpdated?: () => void;
-  /** hydrate the whole form from a previously minimized draft */
-  initialDraft?: InvoiceDraft;
-  /** when provided, a "تصغير" button collapses the editor into the drafts dock */
-  onMinimize?: (draft: InvoiceDraft) => void;
+  /** إكمال مسودة محفوظة. مسودة تعديل يأتي معها `invoice` من السيرفر */
+  initialDraft?: StoredDraft<InvoiceDraft>;
 }
 
-export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft, onMinimize }: Props) {
-  const d = initialDraft?.state;
-  const editInvoiceId = invoice?.id ?? initialDraft?.invoiceId;
+export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft }: Props) {
+  // قيم الفتح: المسودة، وإلا الفاتورة نفسها، وإلا فاتورة جديدة
+  const [d] = useState<InvoiceDraftState | undefined>(() => initialDraft?.data.state ?? (invoice ? invoiceToState(invoice) : undefined));
+  const editInvoiceId = invoice?.id;
   const isEdit = !!editInvoiceId;
-  const draftIdRef = useRef(initialDraft?.id ?? newDraftId());
   const role = kind === 'SALE' ? 'CLIENT' : 'SUPPLIER';
   const { data: parties } = useAllParties(role);
   const { data: products } = useAllProducts();
@@ -91,9 +90,9 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
     );
   };
 
-  const [no, setNo] = useState(d?.no ?? invoice?.no ?? '');
-  const [date, setDate] = useState(d?.date ?? invoice?.date?.slice(0, 10) ?? todayISO());
-  const [partyId, setPartyId] = useState(d?.partyId ?? invoice?.party?.id ?? '');
+  const [no, setNo] = useState(isEdit ? d?.no ?? '' : ''); // رقم الجديدة تلقائي، ويُطلب من جديد عند إكمال مسودة
+  const [date, setDate] = useState(d?.date ?? todayISO());
+  const [partyId, setPartyId] = useState(d?.partyId ?? '');
   const [directSale, setDirectSale] = useState(d?.directSale ?? false);
   const [directSaleLoading, setDirectSaleLoading] = useState(false);
   // توكن يتزوّد مع كل تبديل — عشان لو اليوزر شال العلامة قبل ما الطلب يرجع، نتجاهل النتيجة القديمة
@@ -120,7 +119,7 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
     if (!partyId || isEdit) return;
     invoicesApi.nextNo(partyId).then(({ no: n }) => setNo((cur) => cur || n)).catch(() => {});
   }, [partyId, isEdit]);
-  const [warehouseId, setWarehouseId] = useState(d?.warehouseId ?? invoice?.warehouse?.id ?? '');
+  const [warehouseId, setWarehouseId] = useState(d?.warehouseId ?? '');
   const { data: stock } = useWarehouseStock(warehouseId || undefined);
   const stockByProduct = new Map((stock ?? []).map((r) => [r.productId, r]));
   // فاتورة بيع معلقة: محفوظة بدون أي تأثير لحد ما تترحّل.
@@ -145,36 +144,23 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
     try { localStorage.setItem('dafater:invoice:showCost', showCost ? '1' : '0'); } catch {}
   }, [showCost]);
   // التعديل بيفتح على نفس الخزنة اللي اتسجّلت على الفاتورة — زي باقي الحقول.
-  const [treasuryId, setTreasuryId] = useState(d?.treasuryId ?? invoice?.treasury?.id ?? '');
-  const [paid, setPaid] = useState(d?.paid ?? (invoice ? String(invoice.paid || '') : ''));
-  const [discount, setDiscount] = useState(d?.discount ?? (invoice?.discount ? String(invoice.discount) : ''));
-  const [fake, setFake] = useState(d?.fake ?? invoice?.fake ?? false);
-  const [note, setNote] = useState(d?.note ?? invoice?.note ?? '');
+  const [treasuryId, setTreasuryId] = useState(d?.treasuryId ?? '');
+  const [paid, setPaid] = useState(d?.paid ?? '');
+  const [discount, setDiscount] = useState(d?.discount ?? '');
+  const [fake, setFake] = useState(d?.fake ?? false);
+  const [note, setNote] = useState(d?.note ?? '');
   const [lines, setLines] = useState<Line[]>(
     d?.lines?.length
-      ? d.lines.map((l) => ({ _key: _nextKey++, productId: l.productId, qty: l.qty, price: l.price, bnd: l.bnd,
+      ? d.lines.map((l) => ({ _key: _nextKey++, productId: l.productId, qty: l.qty, price: l.price, bnd: l.bnd, auto: l.auto,
           freight: l.freight ?? '', freightTreasuryId: l.freightTreasuryId ?? '', freightNote: l.freightNote ?? '',
-          freightBy: l.freightContractorId ? 'contractor' : 'treasury', freightContractorId: l.freightContractorId ?? '', freightPaid: l.freightPaid ?? '',
+          freightBy: l.freightBy ?? (l.freightContractorId ? 'contractor' : 'treasury'), freightContractorId: l.freightContractorId ?? '', freightPaid: l.freightPaid ?? '',
           tea: l.tea ?? '', teaTreasuryId: l.teaTreasuryId ?? '', teaNote: l.teaNote ?? '',
           commQty: l.commQty ?? '', commPrice: l.commPrice ?? '', commPartyId: l.commPartyId ?? '',
           showFreight: !!l.freight, showTea: !!l.tea, showComm: !!(l.commQty || l.commPartyId) }))
-      : invoice?.items.length
-        ? invoice.items.map((it) => ({ _key: _nextKey++, productId: it.productId, qty: String(it.qty), price: String(it.price),
-            freight: it.freight ? String(it.freight) : '', freightTreasuryId: it.freightTreasury?.id ?? '', freightNote: it.freightNote ?? '',
-            freightBy: it.freightContractor ? 'contractor' : 'treasury', freightContractorId: it.freightContractor?.id ?? '', freightPaid: it.freightPaid ? String(it.freightPaid) : '',
-            tea: it.tea ? String(it.tea) : '', teaTreasuryId: it.teaTreasury?.id ?? '', teaNote: it.teaNote ?? '',
-            commQty: it.commissionQty ? String(it.commissionQty) : '', commPrice: it.commissionPrice ? String(it.commissionPrice) : '',
-            commPartyId: it.commissionParty?.id ?? '',
-            showFreight: !!it.freight, showTea: !!it.tea, showComm: !!(it.commissionQty || it.commissionParty) }))
-        : [blankLine()],
+      : [blankLine()],
   );
   const [charges, setCharges] = useState<ChargeLine[]>(
-    d?.charges
-      ? d.charges.map((c) => ({ _key: _nextKey++, chargeTypeId: c.chargeTypeId, qty: c.qty, price: c.price, note: c.note ?? '', manifestId: c.manifestId }))
-      : (invoice?.charges ?? []).map((c) => ({
-          _key: _nextKey++, chargeTypeId: c.chargeType?.id ?? '', qty: String(c.qty), price: String(c.price),
-          note: c.note ?? '', manifestId: c.manifest?.id,
-        })),
+    (d?.charges ?? []).map((c) => ({ _key: _nextKey++, chargeTypeId: c.chargeTypeId, qty: c.qty, price: c.price, note: c.note ?? '', manifestId: c.manifestId })),
   );
   const setCharge = (i: number, patch: Partial<ChargeLine>) =>
     setCharges((cs) => cs.map((c, idx) => (idx === i ? { ...c, ...patch } : c)));
@@ -184,7 +170,7 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
   const [saved, setSaved] = useState<Invoice | null>(null);
   const [makeManifest, setMakeManifest] = useState(false);
   const [menuFor, setMenuFor] = useState<number | null>(null); // زر الثلاث نقاط المفتوح (حسب _key)
-  const [showExtras, setShowExtras] = useState<boolean>(!!(d?.discount && Number(d.discount) > 0) || !!invoice?.discount);
+  const [showExtras, setShowExtras] = useState<boolean>(Number(d?.discount) > 0);
 
   // prefill pinned lines for new invoices — which items pin depends on the invoice kind
   useEffect(() => {
@@ -195,39 +181,37 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
     // اختيار الصنف. بنود الشحن (نولون/تحميل/شفتنة) بقت جدول منفصل تحت، مش أصناف.
     if (pinned.length) setLines([blankLine(), ...pinned.map((p) => {
       const auto = autoPriceFor(p.id);
-      return { ...blankLine(), productId: p.id, price: auto !== undefined ? String(auto) : '' };
+      return { ...blankLine(), auto: true, productId: p.id, price: auto !== undefined ? String(auto) : '' };
     })]);
     setPrefilled(true);
   }, [products, prefilled, kind, lastPricesReady]);
 
-  const isDirty = isEdit || !!partyId || lines.some((l) => !!(l.productId || l.qty || l.price)) || charges.some((c) => !!(c.chargeTypeId && c.price));
-  useNavigationGuard(isDirty);
-  const handleClose = () => {
-    if (isDirty && !window.confirm('في بيانات لم تُحفظ — هل تريد المغادرة بدون حفظ؟')) return;
-    onClose();
-  };
-
-  // Snapshot the whole form into a serializable draft so it can be minimized and
-  // restored later (even after navigating to another page).
-  const buildDraft = (): InvoiceDraft => {
-    const party = partyOptions.find((p) => p.id === partyId);
-    const kindLabel = kind === 'SALE' ? 'بيع' : 'شراء';
-    const who = party ? ` — ${party.name}` : directSale ? ' — بيع مباشر' : '';
-    return {
-      id: draftIdRef.current,
-      kind,
-      invoiceId: editInvoiceId,
-      title: `فاتورة ${kindLabel}${no ? ` رقم ${no}` : ''}${who}`,
-      updatedAt: Date.now(),
-      state: {
-        no, date, partyId, directSale, warehouseId, treasuryId, paid, discount, fake, note,
-        exchangeRate: '',
-        lines: lines.map((l) => ({ productId: l.productId, qty: l.qty, price: l.price, bnd: l.bnd, freight: l.freight, freightTreasuryId: l.freightTreasuryId, freightNote: l.freightNote, freightContractorId: l.freightBy === 'contractor' ? l.freightContractorId : undefined, freightPaid: l.freightBy === 'contractor' ? l.freightPaid : undefined, tea: l.tea, teaTreasuryId: l.teaTreasuryId, teaNote: l.teaNote, commQty: l.commQty, commPrice: l.commPrice, commPartyId: l.commPartyId })),
-        charges: charges.map((c) => ({ chargeTypeId: c.chargeTypeId, qty: c.qty, price: c.price, note: c.note, manifestId: c.manifestId })),
-      },
-    };
-  };
-  const handleMinimize = () => onMinimize?.(buildDraft());
+  const buildDraft = (): InvoiceDraft => ({
+    kind,
+    state: {
+      no, date, partyId, directSale, warehouseId, treasuryId, paid, discount, fake, note,
+      lines: lines.map((l) => ({ productId: l.productId, qty: l.qty, price: l.price, bnd: l.bnd, auto: l.auto, freight: l.freight, freightBy: l.freightBy, freightTreasuryId: l.freightTreasuryId, freightNote: l.freightNote, freightContractorId: l.freightBy === 'contractor' ? l.freightContractorId : undefined, freightPaid: l.freightBy === 'contractor' ? l.freightPaid : undefined, tea: l.tea, teaTreasuryId: l.teaTreasuryId, teaNote: l.teaNote, commQty: l.commQty, commPrice: l.commPrice, commPartyId: l.commPartyId })),
+      charges: charges.map((c) => ({ chargeTypeId: c.chargeTypeId, qty: c.qty, price: c.price, note: c.note, manifestId: c.manifestId })),
+    },
+  });
+  const draftData = buildDraft();
+  const draft = useDraft<InvoiceDraft>({
+    type: 'invoice',
+    restored: initialDraft,
+    refId: editInvoiceId,
+    base: invoice && invoiceBase(invoice),
+    title: `${isEdit ? 'تعديل فاتورة' : 'فاتورة'} ${kind === 'SALE' ? 'بيع' : 'شراء'}${isEdit ? ` رقم ${no}` : ''}`,
+    party: directSale ? 'بيع مباشر' : partyOptions.find((p) => p.id === partyId)?.name ?? '',
+    data: draftData,
+    // بدون الرقم التلقائي والسطور الفارغة
+    signature: JSON.stringify({
+      ...draftData.state, no: '',
+      lines: draftData.state.lines.filter((l) => l.productId || l.qty || l.price || l.freight || l.tea),
+      charges: draftData.state.charges.filter((c) => c.chargeTypeId || c.price || c.note),
+    }),
+    rebase: prefilled,
+  });
+  const handleClose = () => draft.confirmClose(onClose);
 
   const selectedParty = partyOptions.find((p) => p.id === partyId);
   const isUSD = selectedParty?.currency === 'USD';
@@ -260,6 +244,18 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
   const shortProducts = new Set(
     [...needByProduct].filter(([id, q]) => q > (ownQty.get(id) ?? 0) + 1e-9 && q > availableOf(id) + 1e-9).map(([id]) => id),
   );
+  // قيمة كل خانة عليها تحقق، بنفس مفاتيح save()
+  const fe = useFormErrors({
+    partyId, warehouseId, treasuryId: `${treasuryId}|${paid}`,
+    ...Object.fromEntries(lines.flatMap((l) => [
+      [`product${l._key}`, `${l.productId}|${charges.length}`],
+      [`qty${l._key}`, `${l.productId}|${l.qty}|${warehouseId}|${needByProduct.get(l.productId)}`],
+      [`contractor${l._key}`, `${l.freight}|${l.freightBy}|${l.freightContractorId}`],
+      [`freightTr${l._key}`, `${l.freight}|${l.freightBy}|${l.freightPaid}|${l.freightTreasuryId}|${treasuryId}`],
+      [`teaTr${l._key}`, `${l.tea}|${l.teaTreasuryId}|${treasuryId}`],
+    ])),
+    ...Object.fromEntries(charges.map((c) => [`charge${c._key}`, `${c.chargeTypeId}|${c.price}`])),
+  });
   const setLine = (i: number, patch: Partial<Line>) =>
     setLines((ls) => ls.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
 
@@ -285,7 +281,7 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
     setLines((ls) => ls.map((l, idx) => {
       if (idx !== i) return l;
       const keep = Number(l.price) > 0;
-      return { ...l, productId: id, price: keep || auto === undefined ? l.price : String(auto) };
+      return { ...l, auto: undefined, productId: id, price: keep || auto === undefined ? l.price : String(auto) };
     }));
   };
 
@@ -294,10 +290,6 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
   const save = (mode: 'normal' | 'pending' | 'post' = 'normal') => {
     setError('');
     const willBeEffective = !fake && (mode === 'post' || (mode === 'normal' && !wasPending));
-    if (kind === 'SALE' && willBeEffective && shortProducts.size > 0) {
-      const names = [...shortProducts].map((id) => productOptions.find((p) => p.id === id)?.name ?? '').join('، ');
-      return setError(`الرصيد في المخزن لا يكفي: ${names}. يمكن حفظ الفاتورة معلقة وترحيلها عند توفر الرصيد`);
-    }
     const items = lines
       .filter((l) => l.productId && Number(l.qty) > 0)
       .map((l) => ({
@@ -316,29 +308,40 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
         ...(l.commPartyId && Number(l.commQty) > 0 && Number(l.commPrice) > 0 ? { commissionPartyId: l.commPartyId } : {}),
       }));
     const chargeRows = charges.filter((c) => c.chargeTypeId && chargeQty(c) * (Number(c.price) || 0) !== 0);
-    if (charges.some((c) => !c.chargeTypeId && Number(c.price) > 0)) return setError('اختر اسم البند في جدول بنود الشحن');
     const chargesDto = chargeRows.map((c) => ({
       chargeTypeId: c.chargeTypeId, qty: chargeQty(c), price: Number(c.price) || 0,
       ...(c.note.trim() ? { note: c.note.trim() } : {}),
       ...(c.manifestId ? { manifestId: c.manifestId } : {}),
     }));
-    if (!partyId) return setError('اختر الطرف');
-    if (!warehouseId) return setError('اختر المخزن');
-    if (items.length === 0 && chargesDto.length === 0) return setError('أضف صنفاً أو بند شحن واحداً على الأقل');
-    if (paidNow > 0 && !treasuryId) return setError('حددت مبلغاً مدفوعاً. اختر الخزنة التي يخرج منها المبلغ أو يدخل إليها');
-    // الناولون والشاي يخرجان من خزنة البند، أو من خزنة الفاتورة لو البند بدون خزنة.
-    {
-      const i = lines.filter((l) => l.productId && Number(l.qty) > 0)
-        .findIndex((l) => Number(l.freight) > 0 && l.freightBy === 'contractor' && !l.freightContractorId);
-      if (i >= 0) return setError(`الصنف رقم ${i + 1}: اختر المقاول الذي عليه الناولون`);
-    }
-    if (willBeEffective && !treasuryId) {
-      // على مقاول: الخزنة مطلوبة للجزء المدفوع الآن فقط.
-      const freightCash = (it: (typeof items)[number]) => ('freightContractorId' in it && it.freightContractorId ? (it.freightPaid ?? 0) : it.freight);
-      const i = items.findIndex((it) => (freightCash(it) > 0 && !it.freightTreasuryId) || (it.tea > 0 && !it.teaTreasuryId));
-      if (i >= 0) return setError(`الصنف رقم ${i + 1}: حددت ناولوناً أو شاياً. اختر الخزنة التي يخرج منها المبلغ`);
-    }
 
+    const checks: Record<string, string | false> = {
+      partyId: !partyId && (kind === 'SALE' ? 'اختر العميل' : 'اختر المورد'),
+      warehouseId: !warehouseId && 'اختر المخزن',
+      treasuryId: paidNow > 0 && !treasuryId && 'حددت مبلغاً مدفوعاً. اختر الخزنة',
+    };
+    for (const l of lines) {
+      const typed = Number(l.qty) > 0 || Number(l.price) > 0 || Number(l.freight) > 0 || Number(l.tea) > 0;
+      if (!l.productId) { if (typed) checks[`product${l._key}`] = 'اختر الصنف'; continue; }
+      if (!(Number(l.qty) > 0)) { if (!l.auto || Number(l.freight) > 0 || Number(l.tea) > 0) checks[`qty${l._key}`] = 'اكتب الكمية'; continue; }
+      if (willBeEffective && shortProducts.has(l.productId)) {
+        checks[`qty${l._key}`] = `المتاح ${QTY(Math.max(availableOf(l.productId), 0))} فقط${isEdit && !wasPending ? '' : '. يمكن حفظ الفاتورة معلقة'}`;
+      }
+      // الناولون والشاي يخرجان من خزنة البند، أو من خزنة الفاتورة لو البند بدون خزنة.
+      // على مقاول: الخزنة مطلوبة للجزء المدفوع الآن فقط.
+      const onContractor = l.freightBy === 'contractor';
+      if (Number(l.freight) > 0 && onContractor && !l.freightContractorId) checks[`contractor${l._key}`] = 'اختر المقاول';
+      if (willBeEffective && !treasuryId) {
+        const freightCash = Number(l.freight) > 0 && (!onContractor || Number(l.freightPaid) > 0);
+        if (freightCash && !l.freightTreasuryId) checks[`freightTr${l._key}`] = 'اختر خزنة الناولون';
+        if (Number(l.tea) > 0 && !l.teaTreasuryId) checks[`teaTr${l._key}`] = 'اختر خزنة الشاي';
+      }
+    }
+    for (const c of charges) if (!c.chargeTypeId && Number(c.price) > 0) checks[`charge${c._key}`] = 'اختر البند';
+    if (!items.length && !chargesDto.length && !Object.keys(checks).some((k) => /^(product|qty|charge)/.test(k))) {
+      if (lines.length) checks[`product${lines[0]._key}`] = 'أضف صنفاً أو بند شحن واحداً على الأقل';
+      else setError('أضف صنفاً أو بند شحن واحداً على الأقل');
+    }
+    if (!fe.check(checks) || (!items.length && !chargesDto.length)) return;
 
     if (isEdit) {
       updateInvoice.mutate(
@@ -356,6 +359,7 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
         },
         {
           onSuccess: (res) => {
+            draft.finish();
             // غير المالك: التعديل اتبعت للمالك والفاتورة لسه زي ما هي
             if (res && !('id' in res)) window.alert('تم إرسال التعديل إلى المالك. الفاتورة لا تتغير حتى يوافق عليه.');
             onUpdated?.();
@@ -372,7 +376,7 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
         },
         // Purchase invoices never make a vehicle manifest — just close. Sales offer it,
         // except a pending one: it has no effect until it is posted.
-        { onSuccess: (inv) => { if (kind === 'SALE' && !inv.pending) setSaved(inv); else onClose(); }, onError: (e: any) => setError(e.message) },
+        { onSuccess: (inv) => { draft.finish(); if (kind === 'SALE' && !inv.pending) setSaved(inv); else onClose(); }, onError: (e: any) => setError(e.message) },
       );
     }
   };
@@ -400,7 +404,7 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
           <p style={{ fontSize: 16, fontWeight: 700, marginTop: 0 }}>هل تريد عمل كشف عربية لهذه الفاتورة؟</p>
           <p className="muted" style={{ marginTop: -6 }}>سيتم نقل اسم العميل والأصناف تلقائيًا، وتكمل بيانات السائق والعربية.</p>
           <div className="toolbar" style={{ marginBottom: 0 }}>
-            <button className="btn btn-primary" onClick={() => setMakeManifest(true)}>نعم، اعمل كشف عربية</button>
+            <button className="btn btn-primary" onClick={() => setMakeManifest(true)}>نعم، إنشاء كشف عربية</button>
             <button className="btn btn-ghost" onClick={onClose}>لا، تم</button>
           </div>
         </div>
@@ -414,12 +418,9 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
     <>
       <div className="toolbar" style={{ marginBottom: 0 }}>
         <button className="btn btn-ghost btn-sm" onClick={handleClose}>→ رجوع لقائمة الفواتير</button>
-        {onMinimize && (
-          <button className="btn btn-ghost btn-sm" title="تصغير الفاتورة — تبقى مفتوحة ويمكن إكمالها لاحقاً" onClick={handleMinimize}>🗕 تصغير</button>
-        )}
       </div>
       <PageTitle title={isEdit ? `تعديل ${kind === 'SALE' ? 'فاتورة بيع' : 'فاتورة شراء'} رقم ${invoice?.no ?? no}` : kind === 'SALE' ? 'فاتورة بيع جديدة' : 'فاتورة شراء جديدة'} />
-      <div className="card" onKeyDown={fieldNavKeyDown}>
+      <div className="card" onKeyDown={fieldNavKeyDown} ref={fe.root}>
         <div className="form-grid">
           {!isEdit && (
             <Field label="رقم الفاتورة">
@@ -430,11 +431,11 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
                 title="رقم تلقائي — يظهر بعد اختيار الطرف"
                 style={{ fontWeight: 700, textAlign: 'center', width: `${Math.max((no?.length || 0) + 2, 4)}ch` }}
               />
-              {!partyId && <div className="muted" style={{ fontSize: 11, marginTop: 3 }}>تلقائي بعد اختيار {role === 'CLIENT' ? 'العميل' : 'المورد'}</div>}
+              {!partyId && <div className="muted" style={{ fontSize: 'var(--f11)', marginTop: 3 }}>تلقائي بعد اختيار {role === 'CLIENT' ? 'العميل' : 'المورد'}</div>}
             </Field>
           )}
           <Field label="التاريخ"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={{ width: 'fit-content', maxWidth: '100%' }} /></Field>
-          <Field label={kind === 'SALE' ? 'العميل' : 'المورد'}>
+          <Field label={kind === 'SALE' ? 'العميل' : 'المورد'} error={fe.at('partyId')}>
             {directSale ? (
               <span className="muted" style={{ fontSize: 13 }}>{directSaleLoading ? '...' : 'بيع مباشر — بدون عميل محدد'}</span>
             ) : (
@@ -452,21 +453,21 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
               </label>
             )}
           </Field>
-          <Field label="المخزن">
+          <Field label="المخزن" error={fe.at('warehouseId')}>
             <Combobox options={warehouseOptions} value={warehouseId} onChange={setWarehouseId} />
           </Field>
           <Field label="البيان (اختياري)" full><input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
           <Field label="نوع الفاتورة" full>
             <label className="check-inline" style={{ fontWeight: 700, color: fake ? 'var(--debit)' : undefined }}>
               <input type="checkbox" checked={fake} onChange={(e) => setFake(e.target.checked)} />
-              فاتورة وهمية (مستند فقط — مش هتتسجّل في الحسابات ولا الخزنة ولا المخزن)
+              فاتورة وهمية (مستند فقط، لا تُسجَّل في الحسابات ولا الخزنة ولا المخزن)
             </label>
           </Field>
         </div>
 
         {fake && (
           <div style={{ padding: '6px 16px', background: 'var(--debit-bg, #fdecea)', borderRadius: 8, margin: '0 16px 8px', fontWeight: 700, fontSize: 13, color: 'var(--debit)' }}>
-            ⚠️ فاتورة وهمية — بتتطبع كمستند بس، ومش بتأثّر على رصيد الطرف ولا الخزنة ولا المخزن ولا التقارير.
+            ⚠️ فاتورة وهمية: تُطبع كمستند فقط، ولا تؤثر على رصيد الطرف ولا الخزنة ولا المخزن ولا التقارير.
           </div>
         )}
 
@@ -523,13 +524,15 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
                 const pinned = prod ? (kind === 'SALE' ? !!prod.pinSale : !!prod.pinPurchase) : false;
                 return (
                   <tr key={l._key}>
-                    <td><MoneyInput value={l.qty} onChange={(v) => setLine(i, { qty: v })} placeholder="0" style={{ width: 80 }} /></td>
+                    <td><CellField error={fe.at(`qty${l._key}`)}><MoneyInput value={l.qty} onChange={(v) => setLine(i, { qty: v })} placeholder="0" style={{ width: 80 }} /></CellField></td>
                     <td style={{ minWidth: 320 }}>
-                      <ProductCombobox
-                        products={productOptions}
-                        value={l.productId}
-                        onChange={(id) => pickProduct(i, id)}
-                      />
+                      <CellField error={fe.at(`product${l._key}`)}>
+                        <ProductCombobox
+                          products={productOptions}
+                          value={l.productId}
+                          onChange={(id) => pickProduct(i, id)}
+                        />
+                      </CellField>
                       {prod && !prod.service && (
                         <div style={{ fontSize: 12, marginTop: 3, fontWeight: 700 }} className={(stockRow?.qty ?? 0) < 0 || shortProducts.has(l.productId) ? 'deb' : 'muted'}>
                           {warehouseId
@@ -560,25 +563,25 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
                                 {l.freightBy === 'contractor' ? (
                                   <>
                                     <div style={{ width: 120 }}>
-                                      <Combobox options={contractorOptions} value={l.freightContractorId ?? ''} onChange={(id) => setLine(i, { freightContractorId: id })} placeholder="اختر المقاول" />
+                                      <CellField error={fe.at(`contractor${l._key}`)}><Combobox options={contractorOptions} value={l.freightContractorId ?? ''} onChange={(id) => setLine(i, { freightContractorId: id })} placeholder="اختر المقاول" /></CellField>
                                     </div>
-                                    <span className="muted" style={{ fontSize: 11 }}>دفع الآن</span>
+                                    <span className="muted" style={{ fontSize: 'var(--f11)' }}>دفع الآن</span>
                                     <MoneyInput value={l.freightPaid ?? ''} onChange={(v) => setLine(i, { freightPaid: v })} placeholder="اختياري" style={{ width: 78 }} />
                                     {Number(l.freightPaid) > 0 && (
                                       <div style={{ width: 104 }}>
-                                        <Combobox options={treasuryOptions} value={l.freightTreasuryId} onChange={(id) => setLine(i, { freightTreasuryId: id })} placeholder="من خزنة" />
+                                        <CellField error={fe.at(`freightTr${l._key}`)}><Combobox options={treasuryOptions} value={l.freightTreasuryId} onChange={(id) => setLine(i, { freightTreasuryId: id })} placeholder="من خزنة" /></CellField>
                                       </div>
                                     )}
                                   </>
                                 ) : (
                                   <div style={{ width: 104 }}>
-                                    <Combobox options={treasuryOptions} value={l.freightTreasuryId} onChange={(id) => setLine(i, { freightTreasuryId: id })} placeholder="اختر الخزنة" />
+                                    <CellField error={fe.at(`freightTr${l._key}`)}><Combobox options={treasuryOptions} value={l.freightTreasuryId} onChange={(id) => setLine(i, { freightTreasuryId: id })} placeholder="اختر الخزنة" /></CellField>
                                   </div>
                                 )}
                                 <input value={l.freightNote} onChange={(e) => setLine(i, { freightNote: e.target.value })} placeholder="بيان" style={{ width: 120, padding: '7px 9px', border: '1.5px solid var(--line)', borderRadius: 8, fontSize: 13 }} />
                                 <button className="btn btn-ghost btn-sm" style={{ marginInlineStart: 'auto', color: 'var(--debit)' }} onClick={() => setLine(i, { showFreight: false, freight: '', freightTreasuryId: '', freightNote: '', freightBy: 'treasury', freightContractorId: '', freightPaid: '' })}>×</button>
                                 {l.freightBy === 'contractor' && Number(l.freight) > 0 && (
-                                  <div className="muted" style={{ fontSize: 11, flexBasis: '100%' }}>
+                                  <div className="muted" style={{ fontSize: 'var(--f11)', flexBasis: '100%' }}>
                                     {Number(l.freightPaid) > 0
                                       ? `يُدفع ${EGP(Math.min(Number(l.freightPaid), Number(l.freight)))} الآن، والباقي ${EGP(Math.max(Number(l.freight) - Number(l.freightPaid), 0))} يُرحّل على حساب المقاول في النوالين الداخلية`
                                       : 'بدون دفع: الناولون كله يُرحّل على حساب المقاول في النوالين الداخلية'}
@@ -590,9 +593,9 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
                               <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                                 <span style={{ minWidth: 42, fontWeight: 700 }}>شاي</span>
                                 <MoneyInput value={l.tea} onChange={(v) => setLine(i, { tea: v })} placeholder="مبلغ" style={{ width: 78 }} />
-                                <span className="muted" style={{ fontSize: 11 }}>من خزنة</span>
+                                <span className="muted" style={{ fontSize: 'var(--f11)' }}>من خزنة</span>
                                 <div style={{ width: 104 }}>
-                                  <Combobox options={treasuryOptions} value={l.teaTreasuryId} onChange={(id) => setLine(i, { teaTreasuryId: id })} placeholder="اختر الخزنة" />
+                                  <CellField error={fe.at(`teaTr${l._key}`)}><Combobox options={treasuryOptions} value={l.teaTreasuryId} onChange={(id) => setLine(i, { teaTreasuryId: id })} placeholder="اختر الخزنة" /></CellField>
                                 </div>
                                 <input value={l.teaNote} onChange={(e) => setLine(i, { teaNote: e.target.value })} placeholder="بيان" style={{ width: 120, padding: '7px 9px', border: '1.5px solid var(--line)', borderRadius: 8, fontSize: 13 }} />
                                 <button className="btn btn-ghost btn-sm" style={{ marginInlineStart: 'auto', color: 'var(--debit)' }} onClick={() => setLine(i, { showTea: false, tea: '', teaTreasuryId: '', teaNote: '' })}>×</button>
@@ -612,7 +615,7 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
                               </div>
                             )}
                             {extras > 0 && Number(l.qty) > 0 && (
-                              <div className="muted" style={{ fontSize: 11.5 }}>صافي سعر الوحدة عليك: <b>{money(netUnit, cur)}</b></div>
+                              <div className="muted" style={{ fontSize: 'var(--f115)' }}>صافي سعر الوحدة عليك: <b>{money(netUnit, cur)}</b></div>
                             )}
                           </div>
                         );
@@ -697,7 +700,7 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
         <div style={{ margin: '4px 16px 14px', padding: 10, borderRadius: 10, background: 'var(--line-soft)', border: '1px solid var(--line)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
             <b style={{ fontSize: 13 }}>🚛 بنود الشحن</b>
-            <span className="muted" style={{ fontSize: 11.5 }}>لا تؤثر على المخزون</span>
+            <span className="muted" style={{ fontSize: 'var(--f115)' }}>لا تؤثر على المخزون</span>
             <span style={{ marginInlineStart: 'auto', display: 'flex', gap: 4, flexWrap: 'wrap' }}>
               {(chargeTypes ?? []).map((ct) => (
                 <button key={ct.id} type="button" className="btn btn-ghost btn-sm" style={{ fontSize: 12 }}
@@ -715,7 +718,7 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
                   {charges.map((c, i) => (
                     <tr key={c._key}>
                       <td style={{ minWidth: 130 }}>
-                        <select
+                        <CellField error={fe.at(`charge${c._key}`)}><select
                           value={c.chargeTypeId}
                           onChange={(e) => setCharge(i, { chargeTypeId: e.target.value })}
                           style={{ width: '100%', padding: '7px 9px', border: '1.5px solid var(--line)', borderRadius: 8, fontSize: 13 }}
@@ -726,7 +729,7 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
                           {c.chargeTypeId && !(chargeTypes ?? []).some((ct) => ct.id === c.chargeTypeId) && (
                             <option value={c.chargeTypeId}>{invoice?.charges?.find((x) => x.chargeType?.id === c.chargeTypeId)?.chargeType?.name ?? 'بند مؤرشف'}</option>
                           )}
-                        </select>
+                        </select></CellField>
                       </td>
                       <td><MoneyInput value={c.qty} onChange={(v) => setCharge(i, { qty: v })} placeholder="1" style={{ width: 70 }} /></td>
                       <td><MoneyInput value={c.price} onChange={(v) => setCharge(i, { price: v })} placeholder="0" style={{ width: 100 }} /></td>
@@ -759,7 +762,7 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
               <MoneyInput value={paid} onChange={setPaid} placeholder="0.00" />
             )}
           </Field>
-          <Field label="حساب الخزنة">
+          <Field label="حساب الخزنة" error={fe.at('treasuryId')}>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
               <div style={{ flex: 1 }}><Combobox options={treasuryOptions} value={treasuryId} onChange={setTreasuryId} /></div>
               <button
@@ -790,7 +793,6 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
         <div className="page-title num" style={{ padding: '0 16px' }}>
           {disc > 0 ? <>الإجمالي: {money(total, cur)} · خصم: {money(disc, cur)} · <b>الصافي: {money(netTotal, cur)}</b></> : <>الإجمالي: {money(total, cur)}</>}
         </div>
-        <div className="err-text" style={{ padding: '0 16px' }}>{error}</div>
         {(() => {
           // فاتورة شحن فقط (ناولون مثلاً) مسموحة، مع تنبيه حتى لا تُحفظ بدون أصناف بالخطأ
           const hasGoods = lines.some((l) => l.productId && Number(l.qty) > 0);
@@ -811,10 +813,11 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
             بعض الأصناف أكبر من الرصيد المتاح. يمكن حفظ الفاتورة معلقة، وترحيلها عند توفر الرصيد.
           </div>
         )}
+        <div className="err-text" role="alert" style={{ padding: '0 16px' }}>{error}</div>
         <div className="toolbar" style={{ padding: 16 }}>
           {wasPending ? (
             <>
-              <button className="btn btn-primary" onClick={() => save('post')} disabled={isPending} title="تتسجل في الحساب والخزنة والمخزن. يتطلب رصيداً فعلياً في المخزن">
+              <button className="btn btn-primary" onClick={() => save('post')} disabled={isPending} title="تُسجَّل في الحساب والخزنة والمخزن. يتطلب رصيداً فعلياً في المخزن">
                 {isPending ? '...' : 'حفظ وترحيل'}
               </button>
               <button className="btn btn-ghost" onClick={() => save('normal')} disabled={isPending}>حفظ (تبقى معلقة)</button>
@@ -829,7 +832,6 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft,
               حفظ معلقة
             </button>
           )}
-          {onMinimize && <button className="btn btn-ghost" onClick={handleMinimize}>🗕 تصغير</button>}
           <button className="btn btn-ghost" onClick={handleClose}>إلغاء</button>
         </div>
       </div>

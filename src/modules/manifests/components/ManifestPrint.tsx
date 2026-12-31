@@ -66,7 +66,7 @@ function LinkTabsNav({ m, tab, onTab }: { m: Manifest; tab: LinkTab; onTab: (t: 
           style={{ background: 'none', border: 'none', cursor: 'pointer' }}
         >
           {it.label}{' '}
-          <span className={`pill${it.linked ? '' : ' mt-status st-unlinked'}`} style={{ fontSize: 11 }}>{it.badge}</span>
+          <span className={`pill${it.linked ? '' : ' mt-status st-unlinked'}`} style={{ fontSize: 'var(--f11)' }}>{it.badge}</span>
         </button>
       ))}
     </nav>

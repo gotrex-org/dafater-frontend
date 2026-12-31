@@ -35,6 +35,10 @@ export function useRecentChoices() {
   return useQuery({ queryKey: ['transactions', 'recent-choices'], queryFn: () => transactionsApi.recentChoices() });
 }
 
+export function useAgentRate(date: string, enabled: boolean) {
+  return useQuery({ queryKey: ['forex', 'agent-rate', date], queryFn: () => transactionsApi.agentRate(date), enabled: enabled && !!date });
+}
+
 export function usePendingCollections() {
   return useQuery({ queryKey: ['transactions', 'pending'], queryFn: () => transactionsApi.pending() });
 }

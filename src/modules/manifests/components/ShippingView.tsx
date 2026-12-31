@@ -132,7 +132,7 @@ export function ShippingView() {
                               }}
                             >
                               {cell.total ? EGP(cell.total) : <span className="muted">—</span>}
-                              {cell.lines.length > 1 && <span className="muted" style={{ fontSize: 11 }}> ({cell.lines.length})</span>}
+                              {cell.lines.length > 1 && <span className="muted" style={{ fontSize: 'var(--f11)' }}> ({cell.lines.length})</span>}
                             </button>
                           </td>
                         );
@@ -238,7 +238,7 @@ function LinesTable({ lines, who, onDelete, deleting }: {
 }) {
   if (!lines.length) return <div className="muted" style={{ fontSize: 13 }}>لا توجد مبالغ مسجّلة</div>;
   return (
-    <table style={{ fontSize: 13.5 }}>
+    <table style={{ fontSize: 'var(--f135)' }}>
       <tbody>
         {lines.map((l) => (
           <tr key={l.id}>

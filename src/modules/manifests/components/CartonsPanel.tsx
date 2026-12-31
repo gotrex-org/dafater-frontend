@@ -91,12 +91,12 @@ export function CartonsPanel({ editable }: { editable: boolean }) {
                       {m ? (
                         <>
                           <b>{[m.vehicleNo, m.trailerNo].filter(Boolean).join(' / ') || m.vehicleLabel || 'بدون رقم'}</b>
-                          <div className="muted" style={{ fontSize: 11.5 }}>كشف <span className="num">{m.no}</span> · {m.clientName}</div>
+                          <div className="muted" style={{ fontSize: 'var(--f115)' }}>كشف <span className="num">{m.no}</span> · {m.clientName}</div>
                         </>
                       ) : r.kind === 'TOPUP'
                         ? <span>{r.payer ? `دفعها ${r.payer} لمورد الكراتين` : r.added ? `رصيد من ${r.treasury ?? 'خزنة'}` : `استرداد إلى ${r.treasury ?? 'خزنة'}`}</span>
                         : <span>{r.type}</span>}
-                      {!m && r.note && <div className="muted" style={{ fontSize: 11.5 }}>{r.note}</div>}
+                      {!m && r.note && <div className="muted" style={{ fontSize: 'var(--f115)' }}>{r.note}</div>}
                     </td>
                     <td className="num">{m ? QTY(m.shiftCartons) : '—'}</td>
                     <td className="num">{m ? EGP(m.shiftPrice ?? 0) : '—'}</td>

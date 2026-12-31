@@ -21,6 +21,7 @@ const ICONS: Record<string, string> = {
   today: 'M4 20V10M10 20V4M16 20v-7M21 20H3',
   audit: 'M12 21a9 9 0 100-18 9 9 0 000 18M12 7v5l3 2',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9a2 2 0 100-4 2 2 0 000 4M9 19a2 2 0 100-4 2 2 0 000 4',
+  logout: 'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',
   menu: 'M4 6h16M4 12h16M4 18h16',
 };
 
@@ -46,9 +47,11 @@ interface Props {
   open: boolean; // على الموبايل: القائمة ظاهرة فوق الصفحة
   onClose: () => void;
   onToggleMini: () => void;
+  userName: string;
+  onLogout: () => void;
 }
 
-export function SideNav({ sections, buttonProps, open, onClose, onToggleMini }: Props) {
+export function SideNav({ sections, buttonProps, open, onClose, onToggleMini, userName, onLogout }: Props) {
   useEffect(() => {
     if (!open) return;
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -82,6 +85,10 @@ export function SideNav({ sections, buttonProps, open, onClose, onToggleMini }: 
             </div>
           ))}
         </nav>
+        <div className="sidenav-user">
+          <span className="sidenav-hello">أهلاً بك <b>{userName}</b></span>
+          <button onClick={onLogout} title={`خروج (${userName})`} aria-label="خروج"><NavIcon name="logout" /><span>خروج</span></button>
+        </div>
       </aside>
     </div>
   );

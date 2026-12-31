@@ -1,5 +1,6 @@
 'use client';
 
+import { matchesAr } from '@/lib/arabicSearch';
 import { useRef, useState } from 'react';
 import { Field, SearchInput, PlateInput, parsePlate, buildPlate, Combobox, MoneyInput } from '@/components/common';
 import { EGP, todayISO } from '@/lib/format';
@@ -43,7 +44,7 @@ function DriverAdvancePanel({ driverName, treasuryOptions, canManage }: { driver
       {err && <div className="err-text" style={{ marginTop: 6 }}>{err}</div>}
       {(advances?.length ?? 0) > 0 && (
         <div className="tbl-wrap" style={{ marginTop: 8 }}>
-          <table style={{ fontSize: 13 }}>
+          <table>
             <thead><tr><th>التاريخ</th><th>المبلغ</th><th>بيان</th><th></th></tr></thead>
             <tbody>
               {advances!.map((a) => (
@@ -89,7 +90,7 @@ export function DriversRegistry({ onOpen }: { onOpen?: (driverName: string) => v
   const trlNumRef = useRef<HTMLInputElement>(null!);
 
   const drivers = (data?.data ?? []).filter((d) =>
-    !search.trim() || d.name.toLowerCase().includes(search.trim().toLowerCase()),
+    matchesAr(d.name, search),
   );
 
   const openEdit = (d: Driver) => {
@@ -189,7 +190,7 @@ export function DriversRegistry({ onOpen }: { onOpen?: (driverName: string) => v
                 <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
                   {[d.vehicleLabel, d.nationalId && `ق: ${d.nationalId}`, d.phone, d.phone2, d.vehicleNo, d.trailerNo].filter(Boolean).join(' — ') || 'لا توجد بيانات إضافية'}
                 </div>
-                {d.note && <div className="muted" style={{ fontSize: 11, marginTop: 2 }}>{d.note}</div>}
+                {d.note && <div className="muted" style={{ fontSize: 'var(--f11)', marginTop: 2 }}>{d.note}</div>}
               </div>
               <div className="toolbar" style={{ flexShrink: 0 }}>
                 {onOpen && <button className="btn btn-primary btn-sm" onClick={() => onOpen(d.name)}>كشف السائق</button>}

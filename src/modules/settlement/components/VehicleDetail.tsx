@@ -76,7 +76,7 @@ export function VehicleDetailModal(
                       <tr key={l.id}>
                         <td>
                           {l.productName}
-                          {l.unit && <span className="muted" style={{ fontSize: 11 }}> / {l.unit}</span>}
+                          {l.unit && <span className="muted" style={{ fontSize: 'var(--f11)' }}> / {l.unit}</span>}
                         </td>
                         <td className="num">{QTY(l.qty)}</td>
                         <td className="num">{l.salePrice === null ? '—' : EGP(l.salePrice)}</td>
@@ -187,7 +187,7 @@ export function VehicleDetailModal(
                   >
                     حفظ
                   </button>
-                  <span className="muted" style={{ fontSize: 11 }}>
+                  <span className="muted" style={{ fontSize: 'var(--f11)' }}>
                     اتركها فارغة للرجوع إلى مجموع كميات الأصناف
                   </span>
                 </div>

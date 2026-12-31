@@ -62,7 +62,7 @@ function ReviewBadge({ status }: { status?: string | null }) {
   const r = status ? REVIEW_LABEL[status] : null;
   if (!r) return null;
   return (
-    <span className={`pill ${r.className}`} style={{ background: 'var(--line-soft)', fontSize: 11, whiteSpace: 'nowrap' }}>
+    <span className={`pill ${r.className}`} style={{ background: 'var(--line-soft)', fontSize: 'var(--f11)', whiteSpace: 'nowrap' }}>
       {r.text}
     </span>
   );
@@ -425,7 +425,7 @@ export function AuditView() {
         <span>
           {r.summary || '—'}
           {r.action === 'UPDATE' && r.diff && Object.keys(r.diff).length > 0 && (
-            <span className="pill" style={{ marginInlineStart: 6, background: 'var(--line-soft)', color: 'var(--ink-soft)', fontSize: 10 }}>
+            <span className="pill" style={{ marginInlineStart: 6, background: 'var(--line-soft)', color: 'var(--ink-soft)', fontSize: 'var(--f10)' }}>
               {Object.keys(r.diff).length} حقل
             </span>
           )}
@@ -476,7 +476,7 @@ export function AuditView() {
           style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
           التعديلات
           {pendingCount > 0 && (
-            <span className="pill deb" style={{ marginInlineStart: 6, background: 'rgba(178,58,46,.1)', fontSize: 11 }}>
+            <span className="pill deb" style={{ marginInlineStart: 6, background: 'rgba(178,58,46,.1)', fontSize: 'var(--f11)' }}>
               {pendingCount}
             </span>
           )}

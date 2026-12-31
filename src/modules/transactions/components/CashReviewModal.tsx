@@ -1,11 +1,28 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { money } from '@/lib/format';
 import type { DetailRow } from '@/components/common';
 
+/** خزنة في ملخص التحويل: الرصيد قبل وبعد. before فارغ = الرصيد غير ظاهر لهذا المستخدم. */
+export interface TransferLeg { name: string; out: boolean; before?: number; amount: number; currency?: 'EGP' | 'USD' }
+
+function LegCard({ leg }: { leg: TransferLeg }) {
+  const after = leg.before === undefined ? undefined : leg.before + (leg.out ? -leg.amount : leg.amount);
+  const show = (n: number | undefined) => (n === undefined ? 'غير متاح لك' : money(n, leg.currency));
+  return (
+    <div className="transfer-leg">
+      <div className="transfer-leg-h">{leg.out ? 'من' : 'إلى'} <b>{leg.name}</b></div>
+      <div><span>الرصيد قبل</span><b className="num">{show(leg.before)}</b></div>
+      <div className={leg.out ? 'deb' : 'cre'}><span>{leg.out ? 'المخصوم' : 'المضاف'}</span><b className="num">{leg.out ? '−' : '+'} {money(leg.amount, leg.currency)}</b></div>
+      <div className="transfer-leg-end"><span>الرصيد بعد</span><b className={`num${after !== undefined && after < 0 ? ' deb' : ''}`}>{show(after)}</b></div>
+    </div>
+  );
+}
+
 /** ملخص الحركة قبل تسجيلها: «تم» يسجل، و«تعديل» يرجع للخانات كما هي. */
-export function CashReviewModal({ title, amount, rows, error, saving, onConfirm, onEdit }: {
-  title: string; amount: string; rows: DetailRow[]; error?: string; saving: boolean; onConfirm: () => void; onEdit: () => void;
+export function CashReviewModal({ title, amount, rows, legs, error, saving, onConfirm, onEdit }: {
+  title: string; amount: string; rows: DetailRow[]; legs?: TransferLeg[]; error?: string; saving: boolean; onConfirm: () => void; onEdit: () => void;
 }) {
   // التركيز على النافذة وليس على «تم»، حتى لا تسجل ضغطة Enter مستمرة الحركة بدون مراجعة
   const box = useRef<HTMLDivElement>(null);
@@ -19,6 +36,7 @@ export function CashReviewModal({ title, amount, rows, error, saving, onConfirm,
         <div className="modal-head"><b>مراجعة الحركة قبل التسجيل</b></div>
         <div className="modal-body modal-scroll">
           <div className="cash-review-total"><span>{title}</span><b>{amount}</b></div>
+          {legs && <div className="transfer-legs">{legs.map((l) => <LegCard key={l.out ? 'out' : 'in'} leg={l} />)}</div>}
           {rows.map((r) => (
             <div key={r.label} className="mf-info">
               <span className="mf-info-l">{r.label}</span>

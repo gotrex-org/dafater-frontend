@@ -123,7 +123,7 @@ function ReturnHistoryRow({ r }: { r: LoanReturn }) {
   return (
     <div style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--line)', fontSize: 13 }}>
       <span className="muted" style={{ minWidth: 80 }}>{fmtDate(r.date)}</span>
-      <span style={{ padding: '2px 8px', borderRadius: 10, fontSize: 11, background: cfg.color + '22', color: cfg.color, fontWeight: 700 }}>{cfg.label}</span>
+      <span style={{ padding: '2px 8px', borderRadius: 10, fontSize: 'var(--f11)', background: cfg.color + '22', color: cfg.color, fontWeight: 700 }}>{cfg.label}</span>
       <span>{QTY(r.qty)} وحدة</span>
       {total && <span className="muted">{EGP(total)}</span>}
       {r.note && <span className="muted">— {r.note}</span>}
@@ -195,7 +195,7 @@ function ReturnPanel({ loan, onClose }: { loan: Loan; onClose: () => void }) {
         <span className="muted" style={{ fontSize: 13, marginRight: 8 }}>
           {loan.product.name} — المتبقي: <b style={{ color: 'var(--debit)' }}>{QTY(remaining)} {loan.product.unit || 'وحدة'}</b>
           {(loan.returnedQty > 0 || loan.cashReturnedQty > 0) && (
-            <span style={{ fontSize: 11, marginRight: 6 }}>
+            <span style={{ fontSize: 'var(--f11)', marginRight: 6 }}>
               (أصل: {QTY(loan.qty)}{loan.returnedQty > 0 ? ' ، رجع: ' + QTY(loan.returnedQty) : ''}{loan.cashReturnedQty > 0 ? ' ، مسوّى: ' + QTY(loan.cashReturnedQty) : ''})
             </span>
           )}
@@ -220,7 +220,7 @@ function ReturnPanel({ loan, onClose }: { loan: Loan; onClose: () => void }) {
             color: returnType === t ? color : 'inherit',
           }}>
             <input type="radio" checked={returnType === t} onChange={() => handleTypeChange(t)} style={{ accentColor: color }} />
-            {label} <span style={{ fontSize: 11, opacity: 0.7 }}>{desc}</span>
+            {label} <span style={{ fontSize: 'var(--f11)', opacity: 0.7 }}>{desc}</span>
           </label>
         ))}
       </div>
@@ -334,19 +334,19 @@ function LoanDetailPanel({ loan, onClose }: { loan: Loan; onClose: () => void })
           { label: 'متبقي', val: QTY(remaining), color: remaining > 0 ? 'var(--debit)' : 'var(--credit)' },
         ].map(({ label, val, color }) => (
           <div key={label} style={{ padding: '8px 14px', background: 'var(--bg-soft)', borderRadius: 8, border: '1px solid var(--line)', minWidth: 100 }}>
-            <div style={{ fontSize: 11, color: 'var(--muted)' }}>{label}</div>
+            <div style={{ fontSize: 'var(--f11)', color: 'var(--muted)' }}>{label}</div>
             <div style={{ fontWeight: 800, fontSize: 15, color }}>{val}</div>
           </div>
         ))}
         {cashTotal > 0 && (
           <div style={{ padding: '8px 14px', background: 'var(--credit-bg)', borderRadius: 8, border: '1px solid var(--credit)', minWidth: 100 }}>
-            <div style={{ fontSize: 11, color: 'var(--muted)' }}>إجمالي محصّل</div>
+            <div style={{ fontSize: 'var(--f11)', color: 'var(--muted)' }}>إجمالي محصّل</div>
             <div style={{ fontWeight: 800, fontSize: 15, color: 'var(--credit)' }}>{EGP(cashTotal)}</div>
           </div>
         )}
         {debtTotal > 0 && (
           <div style={{ padding: '8px 14px', background: 'var(--debit-bg)', borderRadius: 8, border: '1px solid var(--debit)', minWidth: 100 }}>
-            <div style={{ fontSize: 11, color: 'var(--muted)' }}>إجمالي دين</div>
+            <div style={{ fontSize: 'var(--f11)', color: 'var(--muted)' }}>إجمالي دين</div>
             <div style={{ fontWeight: 800, fontSize: 15, color: 'var(--debit)' }}>{EGP(debtTotal)}</div>
           </div>
         )}
@@ -489,12 +489,12 @@ export function LoansView({ defaultWarehouseId }: { defaultWarehouseId?: string 
                   <td className="muted" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{fmtDate(loan.date)}</td>
                   <td style={{ fontWeight: 600 }}>
                     {borrowerLabel(loan)}
-                    {loan.party && <span className="muted" style={{ fontSize: 11, marginRight: 4 }}>({loan.party.role === 'CLIENT' ? 'عميل' : 'مورد'})</span>}
+                    {loan.party && <span className="muted" style={{ fontSize: 'var(--f11)', marginRight: 4 }}>({loan.party.role === 'CLIENT' ? 'عميل' : 'مورد'})</span>}
                   </td>
                   <td>{loan.product.name}</td>
                   <td className="num">
                     {QTY(rem)}{loan.product.unit ? ' ' + loan.product.unit : ''}
-                    <span className="muted" style={{ fontSize: 11, display: 'block' }}>أصل: {QTY(loan.qty)}</span>
+                    <span className="muted" style={{ fontSize: 'var(--f11)', display: 'block' }}>أصل: {QTY(loan.qty)}</span>
                   </td>
                   <td className="muted" style={{ fontSize: 12 }}>{loan.warehouse.name}</td>
                   {status === 'RETURNED' && (
