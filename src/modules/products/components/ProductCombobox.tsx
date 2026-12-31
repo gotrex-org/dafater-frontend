@@ -15,7 +15,7 @@ import type { Product } from '../dtos';
  *
  * On blur in id mode, an exact name match is auto-selected. Anything else is NOT
  * created (a typo + clicking away used to register a junk product): products are
- * registered only from الإعدادات ← سجل الأصناف, and the field shows a hint instead.
+ * registered only from تاب سجل الأصناف, and the field shows a hint instead.
  * allowCreate=true brings back the "add new" button and create-on-blur.
  *
  * allowCreate=false (the default): no "add new" suggestion is shown at all —
@@ -29,7 +29,7 @@ export function ProductCombobox({
   value,
   onChange,
   freeText = false,
-  // الافتراضي: مفيش تسجيل أصناف من هنا — الأصناف بتتسجّل من الإعدادات ← سجل الأصناف
+  // الافتراضي: مفيش تسجيل أصناف من هنا — الأصناف بتتسجّل من تاب سجل الأصناف
   allowCreate = false,
   placeholder = 'اكتب أو اختر الصنف…',
 }: {
@@ -118,7 +118,7 @@ export function ProductCombobox({
       // the form is holding this name, or the user just backed out of creating it
       if (modalOpen.current || declined.current === query.trim()) return;
       // exact name match → auto-select. اسم غير مسجّل مابيتسجّلش لوحده (كان اسم غلط
-      // + ضغطة برّه بيعمل صنف جديد) — التسجيل من الإعدادات ← سجل الأصناف بس.
+      // + ضغطة برّه بيعمل صنف جديد) — التسجيل من تاب سجل الأصناف بس.
       if (exactProduct) onChange(exactProduct.id);
       else if (allowCreate) {
         setPendingCreate(true);
@@ -157,7 +157,7 @@ export function ProductCombobox({
       )}
       {!freeText && !allowCreate && !!q && !exactProduct && !value && !matches.length && (
         <div className="err-text" style={{ fontSize: 12, marginTop: 4 }}>
-          الصنف غير مسجّل. سجّله من الإعدادات ← سجل الأصناف
+          الصنف غير مسجّل. سجّله من تاب سجل الأصناف
         </div>
       )}
       {open && matches.length > 0 && (

@@ -15,6 +15,7 @@ import { LedgerView } from '@/modules/parties/components/LedgerView';
 import { InventoryView } from '@/modules/inventory/components/InventoryView';
 import { TreasuryView } from '@/modules/treasury/components/TreasuryView';
 import { SettingsView } from '@/modules/settings/components/SettingsView';
+import { ProductsView } from '@/modules/products/components/ProductsView';
 import { AuditView } from '@/modules/audit/components/AuditView';
 import { ReportsSection } from '@/modules/reports/components/ReportsView';
 import { ForexView } from '@/modules/forex/components/ForexView';
@@ -52,6 +53,7 @@ export const SECTIONS: SectionDef[] = [
   { view: 'inventory',    href: '/inventory',    label: 'المخازن',           Component: InventoryView,  nav: true },
   { view: 'treasury',     href: '/treasury',     label: 'الخزنة',            Component: TreasuryView,   nav: true },
   { view: 'closing',      href: '/closing',      label: 'تقفيل الخزنة',      Component: ClosingView,    nav: true },
+  { view: 'products',     href: '/products',     label: 'سجل الأصناف',       Component: ProductsView,   nav: true },
   { view: 'settings',     href: '/settings',     label: 'الإعدادات',         Component: SettingsView,   nav: true },
   { view: 'audit',        href: '/audit',        label: 'سجل النشاط',        Component: AuditView,      nav: true },
   { view: 'settlement',   href: '/settlement',   label: 'تصفية',             Component: SettlementView, nav: true },

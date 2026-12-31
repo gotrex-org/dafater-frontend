@@ -17,6 +17,7 @@ const ICONS: Record<string, string> = {
   inventory: 'M3 10l9-6 9 6v11H3zM8 21v-7h8v7',
   treasury: 'M3 5h18v14H3zM12 15a3 3 0 100-6 3 3 0 000 6M6 19v2M18 19v2',
   closing: 'M6 11V8a6 6 0 1112 0v3M4 11h16v10H4zM12 15v2',
+  products: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   today: 'M4 20V10M10 20V4M16 20v-7M21 20H3',
   audit: 'M12 21a9 9 0 100-18 9 9 0 000 18M12 7v5l3 2',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9a2 2 0 100-4 2 2 0 000 4M9 19a2 2 0 100-4 2 2 0 000 4',
@@ -27,7 +28,7 @@ const GROUPS: { title: string; views: string[] }[] = [
   { title: '', views: ['dash', 'entry'] },
   { title: 'الحسابات', views: ['invoices', 'ledger', 'settlement'] },
   { title: 'النقل والشحن', views: ['manifests', 'driver-trips', 'clearance', 'contractors', 'shipping'] },
-  { title: 'المخازن والخزنة', views: ['inventory', 'treasury', 'closing'] },
+  { title: 'المخازن والخزنة والأصناف', views: ['inventory', 'treasury', 'closing', 'products'] },
   { title: 'الإدارة', views: ['today', 'audit', 'settings'] },
 ];
 

@@ -8,7 +8,6 @@ import { useDashboard } from '../../dashboard/hooks';
 import { useConfig, useUpdateConfig } from '../../config/hooks';
 import { UsersManager } from '../../users/components/UsersManager';
 import { PartiesRegistry } from '../../parties/components/PartiesRegistry';
-import { ProductsManager } from '../../products/components/ProductsManager';
 import { ExpenseCategoriesManager } from '../../expense-categories/components/ExpenseCategoriesManager';
 import { ChargeTypesManager } from '../../charge-types/components/ChargeTypesManager';
 
@@ -23,7 +22,6 @@ export function SettingsView() {
   const [graceDays, setGraceDays] = useState<number>(8);
   const [feePerDay, setFeePerDay] = useState<number>(1200);
   const [tripsMsg, setTripsMsg] = useState('');
-  const [tab, setTab] = useState<'general' | 'products'>('general');
   const [salaryPct, setSalaryPct] = useState<number>(50);
   const [activityMsg, setActivityMsg] = useState('');
 
@@ -63,35 +61,9 @@ export function SettingsView() {
 
   const counts = dash?.counts;
 
-  // سجل الأصناف تاب لوحده — تسجيل الأصناف الجديدة من هنا بس (الفواتير بتختار من المسجّل)
-  const tabs = (
-    <div className="toolbar">
-      <SegmentedControl
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: 'general', label: 'الإعدادات' },
-          { value: 'products', label: 'سجل الأصناف' },
-        ]}
-      />
-    </div>
-  );
-
-  if (tab === 'products') {
-    return (
-      <>
-        <PageTitle title="سجل الأصناف" subtitle="تسجيل الأصناف وتعديلها ودمجها — الفواتير تختار من الأصناف المسجّلة هنا فقط" />
-        {tabs}
-        <ProductsManager />
-      </>
-    );
-  }
-
   return (
     <>
-      <PageTitle title="الإعدادات" subtitle="المستخدمون، الأطراف، الأصناف، المخازن، الخزينة، البنود" />
-      {tabs}
-
+      <PageTitle title="الإعدادات" subtitle="المستخدمون، الأطراف، المخازن، الخزينة، البنود" />
       <StatsGrid>
         <StatCard label="العملاء" value={counts?.clients ?? '—'} />
         <StatCard variant="blue" label="الموردين" value={counts?.suppliers ?? '—'} />
