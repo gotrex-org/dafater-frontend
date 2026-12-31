@@ -1226,6 +1226,8 @@ header.appbar .userbox .ntf-panel b { color: var(--ink); }
   .mini .sidenav .logo, .mini .sidenav nav span { display: none; }
   .mini .sidenav h2 { font-size: 0; height: 1px; background: rgba(255,255,255,.15); margin: 9px 8px; }
   .mini .sidenav nav button { justify-content: center; padding: 10px 0; }
+  .mini .sidenav nav button { position: relative; }
+  .mini .sidenav .task-badge { position: absolute; top: 1px; inset-inline-end: 1px; min-width: 18px; height: 18px; padding: 0 4px; }
   .mini .sidenav-user { justify-content: center; padding-inline: 0; }
   .mini .sidenav-user span { display: none; }
   .with-side header.appbar { background: var(--surface); color: var(--ink); border-bottom: 1px solid var(--line); padding-block: 9px; }
@@ -1265,7 +1267,12 @@ header.appbar .userbox .ntf-panel b { color: var(--ink); }
 .transfer-leg .transfer-leg-h { justify-content: flex-start; gap: 6px; }
 .transfer-leg .transfer-leg-end { border-top: 1px solid var(--line); padding-top: 6px; }
 
-/* لوحة «المطلوب منك اليوم» والمسودات */
+/* لوحة «مهام معلقة» والمسودات */
+.task-badge {
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--debit); color: #fff; font-size: 12px; font-weight: 800; line-height: 1;
+}
+.sidenav .task-badge { margin-inline-start: auto; }
 .start-panel { max-width: 640px; max-height: 86vh; display: flex; flex-direction: column; }
 .task-section { padding: 10px 0 6px; display: grid; gap: 6px; justify-items: start; }
 .task-section + .task-section { border-top: 1px solid var(--line); }

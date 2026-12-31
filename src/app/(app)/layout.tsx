@@ -17,6 +17,7 @@ import { DeleteRequestsView } from '@/modules/delete-requests/components/DeleteR
 import { PushToggle } from '@/components/PushToggle';
 import { NavIcon, SideNav } from '@/components/SideNav';
 import { useStickyHeads } from '@/lib/stickyHeads';
+import { useRefreshTasksOnSave } from '@/modules/daily-tasks/hooks';
 import { setNavMini, useNavLayout } from '@/lib/nav-layout';
 import { LedgerDetailById } from '@/modules/parties/components/LedgerView';
 import { announceTreasury, GO_EVENT, notificationIn, partyIn } from '@/lib/push';
@@ -40,6 +41,7 @@ function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimar
   const { data: deleteRequests } = useDeleteRequests(isPrimary);
   const [deletesOpen, setDeletesOpen] = useState(false);
   useStickyHeads();
+  useRefreshTasksOnSave();
   const { place, mini } = useNavLayout();
   const side = place === 'side';
   const [menuOpen, setMenuOpen] = useState(false); // القائمة الجانبية على الموبايل

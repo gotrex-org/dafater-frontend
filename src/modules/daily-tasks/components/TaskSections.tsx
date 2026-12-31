@@ -38,7 +38,7 @@ function Section({ title, rows }: { title: string; rows: Row[] }) {
   );
 }
 
-/** أقسام المطلوب اليوم. الضغط على السطر يغلق اللوحة ويفتح المستند. */
+/** أقسام المهام المعلقة. الضغط على السطر يغلق اللوحة ويفتح المستند. */
 export function TaskSections({ tasks, onOpened }: { tasks: DailyTasks; onOpened: () => void }) {
   const { open } = useWindows();
   const show = (id: string, title: string, render: (close: () => void) => ReactNode) => () => {

@@ -24,7 +24,7 @@ type Sub = 'invoices' | 'pick' | 'trucks' | 'pickTrucks' | 'prices' | 'supplier'
 
 const LAST_KEY = 'dafater-settlement-name';
 
-// فتح قسم معين لاسم معين من لوحة «المطلوب منك اليوم»، والشاشة مفتوحة أو ستُفتح الآن
+// فتح قسم معين لاسم معين من لوحة «مهام معلقة»، والشاشة مفتوحة أو ستُفتح الآن
 interface Target { partnerId: string; sub: 'invoices' | 'shipping' }
 const TARGET_EVENT = 'dafater:settlement-target';
 let pendingTarget: Target | null = null;

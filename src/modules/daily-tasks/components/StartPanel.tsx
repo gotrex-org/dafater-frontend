@@ -1,18 +1,18 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { JUST_LOGGED_IN, useAuth } from '@/lib/auth';
 import { useDrafts } from '@/lib/drafts';
 import { useWindows } from '@/lib/windows';
 import { Spinner } from '@/components/common';
 import { DraftList, draftsQuestion } from '../../drafts/components/DraftList';
-import { getDailyTasks, tasksCount } from '../api';
+import { tasksCount } from '../api';
+import { useDailyTasks } from '../hooks';
 import { OPEN_DAILY_TASKS } from '../open';
 import { TaskSections } from './TaskSections';
 
 /**
- * نافذة البداية: بعد الدخول «المطلوب منك اليوم» وأولها المسودات، وبعد تحديث الصفحة
+ * نافذة البداية: بعد الدخول «مهام معلقة» وأولها المسودات، وبعد تحديث الصفحة
  * المسودات فقط. نافذة واحدة، ولا تظهر فوق نافذة أخرى (blocked).
  */
 export function StartPanel({ blocked }: { blocked: boolean }) {
@@ -26,13 +26,7 @@ export function StartPanel({ blocked }: { blocked: boolean }) {
 
   useEffect(() => { sessionStorage.removeItem(JUST_LOGGED_IN); }, []);
 
-  const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['daily-tasks'],
-    queryFn: getDailyTasks,
-    enabled: (loggedIn && waiting) || mode === 'tasks',
-    staleTime: 0,
-    retry: false,
-  });
+  const { data, isLoading, error, refetch } = useDailyTasks();
 
   const settled = !loggedIn || !!data || !!error;
   useEffect(() => {
@@ -47,10 +41,10 @@ export function StartPanel({ blocked }: { blocked: boolean }) {
   }, [waiting, blocked, overlayOpen, settled, loggedIn, data, drafts.length]);
 
   useEffect(() => {
-    const open = () => { setWaiting(false); setMode('tasks'); };
+    const open = () => { setWaiting(false); setMode('tasks'); refetch(); };
     window.addEventListener(OPEN_DAILY_TASKS, open);
     return () => window.removeEventListener(OPEN_DAILY_TASKS, open);
-  }, []);
+  }, [refetch]);
 
   const close = () => setMode(null);
   // آخر مسودة حُذفت من النافذة نفسها
@@ -64,7 +58,7 @@ export function StartPanel({ blocked }: { blocked: boolean }) {
   }, [mode]);
 
   if (!mode || empty) return null;
-  const title = mode === 'tasks' ? 'المطلوب منك اليوم' : 'مسودات لم تكتمل';
+  const title = mode === 'tasks' ? 'مهام معلقة' : 'مسودات لم تكتمل';
   return (
     <div className="modal-overlay" onClick={close}>
       <div
@@ -79,14 +73,14 @@ export function StartPanel({ blocked }: { blocked: boolean }) {
               <DraftList drafts={drafts} onOpened={close} />
             </section>
           )}
-          {mode === 'tasks' && (isLoading ? <Spinner /> : error ? (
+          {mode === 'tasks' && (isLoading ? <Spinner /> : error && !data ? (
             <div className="err-text" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-              تعذر تحميل المطلوب اليوم.
+              تعذر تحميل المهام المعلقة.
               <button className="btn btn-ghost btn-sm" onClick={() => refetch()}>إعادة المحاولة</button>
             </div>
           ) : data && (tasksCount(data)
             ? <TaskSections tasks={data} onOpened={close} />
-            : <div className="muted" style={{ padding: '14px 0' }}>لا يوجد شيء مطلوب منك اليوم.</div>
+            : !drafts.length && <div className="muted" style={{ padding: '14px 0' }}>لا توجد مهام معلقة.</div>
           ))}
         </div>
       </div>

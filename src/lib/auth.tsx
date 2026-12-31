@@ -9,7 +9,7 @@ import { enterApp, leaveApp } from './drafts';
 
 const USER_KEY = 'dafater-user';
 const TOKEN_KEY = 'dafater-token';
-/** دخول جديد وليس تحديثاً للصفحة: تفتح لوحة «المطلوب منك اليوم» مرة واحدة */
+/** دخول جديد وليس تحديثاً للصفحة: تفتح لوحة «مهام معلقة» مرة واحدة */
 export const JUST_LOGGED_IN = 'dafater-just-logged-in';
 // آخر حركة فعلية للمستخدم (ماوس/كيبورد) — محفوظة برة الصفحة عشان العداد يكمل لو
 // اللابتوب نام أو البراوزر اتقفل. نفس مدة الخمول على السيرفر (SESSION_IDLE_MINUTES).

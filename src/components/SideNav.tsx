@@ -2,9 +2,12 @@
 
 import { useEffect, type ButtonHTMLAttributes } from 'react';
 import type { SectionDef } from '@/lib/sections';
+import { TasksBadge } from '@/modules/daily-tasks/components/TasksBadge';
+import { openDailyTasks } from '@/modules/daily-tasks/open';
 
 const ICONS: Record<string, string> = {
   dash: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
+  tasks: 'M9 4h6v3H9zM9 5H5v16h14V5h-4M8.5 14l2.5 2.5 4.5-5',
   entry: 'M4 20l1-5L16 4l4 4L9 19z',
   invoices: 'M6 3h9l4 4v14H6zM9 11h7M9 15h7',
   ledger: 'M5 4h14v16H5zM9 4v16M12 9h4',
@@ -64,7 +67,15 @@ export function SideNav({ sections, buttonProps, open, onClose, onToggleMini, us
     ...GROUPS.map((g) => ({ title: g.title, items: g.views.flatMap((v) => sections.filter((s) => s.view === v)) })),
     // قسم جديد لم يُضف إلى مجموعة يظهر في الآخر
     { title: 'أخرى', items: sections.filter((s) => !grouped.has(s.view)) },
-  ].filter((g) => g.items.length);
+  ].filter((g) => g.items.length || !g.title);
+
+  // «مهام معلقة» نافذة وليست قسماً، ومكانها بعد لوحة التحكم
+  const tasks = (
+    <button key="tasks" type="button" title="مهام معلقة" onClick={() => { onClose(); openDailyTasks(); }}>
+      <NavIcon name="tasks" /><span>مهام معلقة</span><TasksBadge />
+    </button>
+  );
+  const link = (s: SectionDef) => <button key={s.view} {...buttonProps(s)}><NavIcon name={s.view} /><span>{s.label}</span></button>;
 
   return (
     <div className="sidenav-slot" data-open={open}>
@@ -79,9 +90,9 @@ export function SideNav({ sections, buttonProps, open, onClose, onToggleMini, us
           {groups.map((g) => (
             <div key={g.title} className="sidenav-group">
               {g.title && <h2>{g.title}</h2>}
-              {g.items.map((s) => (
-                <button key={s.view} {...buttonProps(s)}><NavIcon name={s.view} /><span>{s.label}</span></button>
-              ))}
+              {g.title ? g.items.map(link) : [
+                ...g.items.filter((s) => s.view === 'dash').map(link), tasks, ...g.items.filter((s) => s.view !== 'dash').map(link),
+              ]}
             </div>
           ))}
         </nav>
