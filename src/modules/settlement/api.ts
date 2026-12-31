@@ -1,15 +1,13 @@
 import { api } from '@/lib/api';
 import type {
-  CapitalMovementInput, CapitalState, CreatePriceListDto, FixedItem, ItemRef, ItemSearchInvoice, Partner, PostingDetail, PartnerUpsertDto,
+  CapitalMovementInput, CapitalState, CreatePriceListDto, FixedItem, ItemRate, ItemRef, ItemSearchInvoice, Partner, PostingDetail, PartnerUpsertDto,
   PaymentInput, PaymentsState, PriceList, SettlementOverview, SettlementReport, Statement, SupplierProduct,
   UpdatePriceListDto, UpdateVehicleDto, Vehicle, VehicleDetail, TruckCandidate, TruckDetail, ShippingCandidate,
 } from './dtos';
 
 const BASE = '/settlement';
 
-/** مسار صنف التصفية الثابتة — `?kind=deal` لصنف البيع الخارجي. */
-const itemPath = (p: string, ref: ItemRef) =>
-  `${BASE}/${p}/items/${ref.invoiceId}/${ref.productId}${ref.kind === 'deal' ? '?kind=deal' : ''}`;
+const itemPath = (p: string, itemId: string) => `${BASE}/${p}/items/${itemId}`;
 
 export const settlementApi = {
   // الأسماء
@@ -49,20 +47,18 @@ export const settlementApi = {
     return api.get<ItemSearchInvoice[]>(`${BASE}/${p}/items/search?${qs}`);
   },
   addItems: (p: string, items: ItemRef[]) => api.post(`${BASE}/${p}/items`, { items }),
-  removeItem: (p: string, ref: ItemRef) => api.del<void>(itemPath(p, ref)),
+  removeItem: (p: string, itemId: string) => api.del<void>(itemPath(p, itemId)),
   // الترحيل لكشف الحساب
   post: (p: string, dto: { date?: string; note?: string }) =>
     api.post<{ ok: boolean; no: number; count: number; amount: number }>(`${BASE}/${p}/postings`, dto),
   posting: (p: string, id: string) => api.get<PostingDetail>(`${BASE}/${p}/postings/${id}`),
   deletePosting: (p: string, id: string) => api.del<void>(`${BASE}/${p}/postings/${id}`),
-  setItemRate: (p: string, ref: ItemRef, body: { rate: number } | { percent: number }) =>
-    api.put<FixedItem>(itemPath(p, ref), body),
-  /** الكمية المختارة من الصنف — `null` = كل الكمية */
-  setItemQty: (p: string, ref: ItemRef, qty: number | null) =>
-    api.put<FixedItem>(
-      `${BASE}/${p}/items/${ref.invoiceId}/${ref.productId}/qty${ref.kind === 'deal' ? '?kind=deal' : ''}`,
-      { qty },
-    ),
+  setItemRate: (p: string, itemId: string, body: ItemRate) => api.put<FixedItem>(`${itemPath(p, itemId)}/rate`, body),
+  /** كمية الجزء المختار — `null` = كل المتاح */
+  setItemQty: (p: string, itemId: string, qty: number | null) => api.put<FixedItem>(`${itemPath(p, itemId)}/qty`, { qty }),
+  /** تعديل صنف من الأرشيف (مرحّل) */
+  editPosted: (p: string, itemId: string, body: ItemRate & { qty: number | null }) =>
+    api.put<FixedItem>(`${itemPath(p, itemId)}/posted`, body),
 
   // اختيار فواتير البيع للتصفية برأس المال
   candidates: (p: string) => api.get<Vehicle[]>(`${BASE}/${p}/candidates`),

@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import { EGP, QTY, fmtDate } from '@/lib/format';
 import { EmptyState, MoneyInput, SearchInput, SegmentedControl, Spinner } from '@/components/common';
-import { useAddItems, useFixedItems, useItemSearch, usePostItems, useRemoveItem, useSetItemQty, useSetItemRate, useSettlementAdmin } from '../hooks';
-import type { FixedItem, ItemRef, Partner } from '../dtos';
+import { useAddItems, useEditPosted, useFixedItems, useItemSearch, usePostItems, useRemoveItem, useSetItemQty, useSetItemRate, useSettlementAdmin } from '../hooks';
+import { rowToggle } from '../rowToggle';
+import type { FixedItem, ItemRate, ItemRef, Partner } from '../dtos';
 
 const refKey = (r: ItemRef) => `${r.kind ?? 'invoice'}:${r.invoiceId}:${r.productId}`;
 const docLabel = (kind: 'invoice' | 'deal', no: string) => `${kind === 'deal' ? 'بيع خارجي' : 'فاتورة شراء'} #${no}`;
@@ -15,7 +16,7 @@ const docLabel = (kind: 'invoice' | 'deal', no: string) => `${kind === 'deal' ? 
  *   بالمبلغ: المستحق = كمية الصنف × المبلغ للوحدة
  *   بالنسبة: المستحق = قيمة شراء الصنف × النسبة
  * «الأصناف»: اللي لسه بدون مبلغ أو نسبة (ومنها اللي صاحب الاسم أضافها بانتظار
- * الموافقة). أول ما يُكتب المبلغ أو النسبة الصنف بيروح «الأرشيف».
+ * الموافقة). بعد الترحيل الصنف بيروح «الأرشيف»، وتعديله هناك يحدّث كشف الحساب.
  * صاحب الاسم يرى الكمية والمستحق فقط — القيمة والمبلغ للوحدة والنسبة للمالك.
  */
 export function FixedPanel({ partner }: { partner: Partner }) {
@@ -90,7 +91,7 @@ export function FixedPanel({ partner }: { partner: Partner }) {
 
       <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
         {isAdmin
-          ? 'المستحق = كمية الصنف × المبلغ للوحدة، أو قيمة الشراء × النسبة. «ترحيل لكشف الحساب» يسجّل كل الأصناف المسعّرة مرة واحدة كأنها قيمة فاتورة، وتنتقل إلى الأرشيف بقيمها المثبّتة. الصنف المرحّل لا يُرحّل مرة ثانية.'
+          ? 'المستحق = كمية الصنف × المبلغ للوحدة، أو قيمة الشراء × النسبة. «ترحيل لكشف الحساب» يسجّل كل الأصناف المسعّرة مرة واحدة كأنها قيمة فاتورة، وتنتقل إلى الأرشيف. الصنف المرحّل لا يُرحّل مرة ثانية، ويمكن تعديل كميته ومبلغه من الأرشيف.'
           : 'المستحق يظهر في كشف الحساب بعد الترحيل.'}
       </div>
     </>
@@ -101,6 +102,7 @@ function ItemsTable({ partner, rows, isAdmin, archive }: {
   partner: Partner; rows: FixedItem[]; isAdmin: boolean; archive: boolean;
 }) {
   const remove = useRemoveItem(partner.id);
+  const [editing, setEditing] = useState<string | null>(null);
   const total = rows.reduce((s, v) => s + (v.amount ?? 0), 0);
   // صاحب الاسم: الصنف والمستند والكمية والمستحق فقط
   const cols = isAdmin ? 9 : 6;
@@ -122,7 +124,9 @@ function ItemsTable({ partner, rows, isAdmin, archive }: {
           </tr>
         </thead>
         <tbody>
-          {rows.map((v) => (
+          {rows.map((v) => (editing === v.id && v.posted ? (
+            <PostedEditRow key={v.id} partner={partner} item={v} onClose={() => setEditing(null)} />
+          ) : (
             <tr key={v.id} style={!v.approved ? { background: 'var(--accent-soft)' } : undefined}>
               <td><b>{v.productName}</b></td>
               <td>
@@ -146,7 +150,7 @@ function ItemsTable({ partner, rows, isAdmin, archive }: {
               {isAdmin && <td className="num">{v.value == null ? '—' : EGP(v.value)}</td>}
               {isAdmin && (
                 <td className="num">
-                  {/* المرحّل مبلغه مثبّت — يتعدّل بعد حذف الترحيل بس */}
+                  {/* المرحّل يتعدّل بزر «تعديل» — كل التغيير يتحفظ مرة واحدة */}
                   {v.posted
                     ? (v.rate != null ? `${EGP(v.rate)} للوحدة` : v.percent != null ? `${v.percent}%` : '—')
                     : <RateCell partner={partner} item={v} />}
@@ -159,11 +163,13 @@ function ItemsTable({ partner, rows, isAdmin, archive }: {
               </td>
               {isAdmin && (
                 <td>
-                  {!v.posted && (
+                  {v.posted ? (
+                    <button className="btn btn-ghost btn-sm" onClick={() => setEditing(v.id)}>تعديل</button>
+                  ) : (
                     <button
                       className="btn btn-ghost btn-sm"
                       disabled={remove.isPending}
-                      onClick={() => { if (window.confirm(`إزالة ${v.productName} من التصفية؟`)) remove.mutate(v); }}
+                      onClick={() => { if (window.confirm(`إزالة ${v.productName} من التصفية؟`)) remove.mutate(v.id); }}
                     >
                       إزالة
                     </button>
@@ -171,7 +177,7 @@ function ItemsTable({ partner, rows, isAdmin, archive }: {
                 </td>
               )}
             </tr>
-          ))}
+          )))}
         </tbody>
         {archive && (
           <tfoot>
@@ -188,8 +194,80 @@ function ItemsTable({ partner, rows, isAdmin, archive }: {
 }
 
 /**
+ * تعديل صنف من الأرشيف: الكمية والمبلغ للوحدة (أو النسبة) يتحفظوا مرة واحدة، والمستحق
+ * الجديد يظهر قبل الحفظ. رقم الترحيل وتاريخه لا يتغيران.
+ */
+function PostedEditRow({ partner, item, onClose }: { partner: Partner; item: FixedItem; onClose: () => void }) {
+  const edit = useEditPosted(partner.id);
+  const [qty, setQty] = useState(String(item.qty));
+  const [mode, setMode] = useState<'rate' | 'percent'>(item.percent != null ? 'percent' : 'rate');
+  const [price, setPrice] = useState(String(item.percent ?? item.rate ?? ''));
+  const [error, setError] = useState('');
+
+  const q = qty.trim() ? Number(qty) : item.maxQty;
+  const p = Number(price);
+  const amount = !(q > 0 && p > 0) ? null
+    : mode === 'rate' ? q * p
+    : item.unitPrice == null ? null : (q * item.unitPrice * p) / 100;
+
+  const save = () => {
+    if (!(q > 0)) return setError('اكتب كمية أكبر من صفر');
+    if (q > item.maxQty) return setError(`الكمية المتاحة ${QTY(item.maxQty)}`);
+    if (!(p > 0)) return setError(mode === 'percent' ? 'اكتب نسبة أكبر من صفر' : 'اكتب مبلغاً أكبر من صفر');
+    if (mode === 'percent' && p > 100) return setError('النسبة حتى 100%');
+    setError('');
+    const rate: ItemRate = mode === 'percent' ? { percent: p } : { rate: p };
+    edit.mutate(
+      { id: item.id, body: { ...rate, qty: qty.trim() ? q : null } },
+      { onSuccess: onClose, onError: (e: any) => setError(e.message) },
+    );
+  };
+
+  return (
+    <tr style={{ background: 'var(--accent-soft)' }}>
+      <td><b>{item.productName}</b></td>
+      <td>
+        {docLabel(item.kind, item.invoiceNo)}
+        <div className="muted" style={{ fontSize: 'var(--f11)' }}>{item.supplierName || '—'}</div>
+        {item.posting && <span className="pill" style={{ fontSize: 'var(--f10)' }}>ترحيل #{item.posting.no}</span>}
+      </td>
+      <td>{fmtDate(item.date)}</td>
+      <td className="muted" style={{ fontSize: 12 }}>{item.buyer || '—'}</td>
+      <td className="num">
+        <div style={{ minWidth: 110 }}>
+          <MoneyInput value={qty} onChange={(v) => { setQty(v); setError(''); }} placeholder={`الكل (${QTY(item.maxQty)})`} />
+          <div className="muted" style={{ fontSize: 'var(--f11)', marginTop: 2 }}>المتاح {QTY(item.maxQty)}</div>
+        </div>
+      </td>
+      <td className="num">{item.unitPrice == null || !(q > 0) ? '—' : EGP(q * item.unitPrice)}</td>
+      <td className="num">
+        <div style={{ display: 'flex', gap: 4, alignItems: 'center', minWidth: 150 }}>
+          <select
+            value={mode}
+            onChange={(e) => { setMode(e.target.value as 'rate' | 'percent'); setPrice(''); setError(''); }}
+            style={{ padding: '6px 4px', border: '1.5px solid var(--line)', borderRadius: 8, fontSize: 12 }}
+          >
+            <option value="rate">ج.م للوحدة</option>
+            <option value="percent">نسبة %</option>
+          </select>
+          <MoneyInput value={price} onChange={(v) => { setPrice(v); setError(''); }} placeholder={mode === 'percent' ? '0%' : '0.00'} />
+        </div>
+      </td>
+      <td className="num"><b>{amount == null ? '—' : EGP(amount)}</b></td>
+      <td>
+        <div style={{ display: 'flex', gap: 4 }}>
+          <button className="btn btn-primary btn-sm" disabled={edit.isPending} onClick={save}>{edit.isPending ? '...' : 'حفظ'}</button>
+          <button className="btn btn-ghost btn-sm" disabled={edit.isPending} onClick={onClose}>إلغاء</button>
+        </div>
+        {error && <div className="err-text" style={{ fontSize: 'var(--f11)', marginTop: 2, whiteSpace: 'normal' }}>{error}</div>}
+      </td>
+    </tr>
+  );
+}
+
+/**
  * خانة الكمية: جزء من كمية الصنف في المستند أو كلها. تُحفظ بالخروج منها، والخانة
- * الفارغة = كل الكمية.
+ * الفارغة = كل المتاح (المستند ناقص باقي الأجزاء). الفرق يرجع لاختيار الأصناف.
  */
 function QtyCell({ partner, item }: { partner: Partner; item: FixedItem }) {
   const set = useSetItemQty(partner.id);
@@ -200,11 +278,10 @@ function QtyCell({ partner, item }: { partner: Partner; item: FixedItem }) {
     const s = value.trim();
     const n = s ? Number(s) : null;
     if (n !== null && !(n > 0)) return setError('اكتب كمية أكبر من صفر');
-    if (n !== null && n > item.docQty) return setError(`الكمية في المستند ${QTY(item.docQty)}`);
-    const next = n === null || n === item.docQty ? null : n;
-    if (next === (item.partial ? item.qty : null)) { setError(''); return; }
+    if (n !== null && n > item.maxQty) return setError(`الكمية المتاحة ${QTY(item.maxQty)}`);
+    if ((n ?? item.maxQty) === item.qty) { setError(''); return; }
     setError('');
-    set.mutate({ ref: item, qty: next }, { onError: (e: any) => setError(e.message) });
+    set.mutate({ id: item.id, qty: n }, { onError: (e: any) => setError(e.message) });
   };
 
   return (
@@ -213,7 +290,7 @@ function QtyCell({ partner, item }: { partner: Partner; item: FixedItem }) {
         value={value}
         onChange={(v) => { setValue(v); setError(''); }}
         onBlur={save}
-        placeholder={`الكل (${QTY(item.docQty)})`}
+        placeholder={`الكل (${QTY(item.maxQty)})`}
       />
       <div className="muted" style={{ fontSize: 'var(--f11)', marginTop: 2 }}>من {QTY(item.docQty)}</div>
       {error && <div className="err-text" style={{ fontSize: 'var(--f11)', marginTop: 2 }}>{error}</div>}
@@ -243,7 +320,7 @@ function RateCell({ partner, item }: { partner: Partner; item: FixedItem }) {
     if (same && item.approved) return;
     setError('');
     set.mutate(
-      { ref: item, body: mode === 'percent' ? { percent: n } : { rate: n } },
+      { id: item.id, body: mode === 'percent' ? { percent: n } : { rate: n } },
       { onError: (e: any) => setError(e.message) },
     );
   };
@@ -297,18 +374,18 @@ export function FixedPicker({ partner }: { partner: Partner }) {
   const add = useAddItems(partner.id);
   const remove = useRemoveItem(partner.id);
   const [checked, setChecked] = useState<Record<string, boolean>>({});
-  // كمية معينة من الصنف (مش شرط كله) — الخانة الفارغة = كل الكمية
+  // كمية معينة من الصنف بتنزل صنف لوحدها والباقي يفضل متاح — الخانة الفارغة = كل الباقي
   const [qtys, setQtys] = useState<Record<string, string>>({});
 
   const rows = data ?? [];
-  const free: (ItemRef & { docQty: number })[] = rows.flatMap((doc) => doc.items.filter((it) => !it.selected)
-    .map((it) => ({ invoiceId: doc.invoiceId, productId: it.productId, kind: doc.kind, docQty: it.qty })));
+  const free: (ItemRef & { left: number })[] = rows.flatMap((doc) => doc.items.filter((it) => it.left > 0)
+    .map((it) => ({ invoiceId: doc.invoiceId, productId: it.productId, kind: doc.kind, left: it.left })));
   const qtyOf = (k: string) => (qtys[k]?.trim() ? Number(qtys[k]) : undefined);
   const toPick: ItemRef[] = free.filter((r) => checked[refKey(r)])
-    .map(({ docQty, ...r }) => ({ ...r, qty: qtyOf(refKey(r)) }));
+    .map(({ left, ...r }) => ({ ...r, qty: qtyOf(refKey(r)) }));
   const badQty = free.some((r) => {
     const q = qtyOf(refKey(r));
-    return checked[refKey(r)] && q !== undefined && (!(q > 0) || q > r.docQty);
+    return checked[refKey(r)] && q !== undefined && (!(q > 0) || q > r.left);
   });
   const allChecked = free.length > 0 && toPick.length === free.length;
   const busy = add.isPending || remove.isPending;
@@ -337,7 +414,7 @@ export function FixedPicker({ partner }: { partner: Partner }) {
       {add.error && <div className="err-text" style={{ marginBottom: 8 }}>{(add.error as any).message}</div>}
       {badQty && (
         <div className="err-text" style={{ marginBottom: 8 }}>
-          الكمية يجب أن تكون أكبر من صفر ولا تزيد عن كمية الصنف في المستند.
+          الكمية يجب أن تكون أكبر من صفر ولا تزيد عن الباقي من الصنف في المستند.
         </div>
       )}
 
@@ -363,55 +440,75 @@ export function FixedPicker({ partner }: { partner: Partner }) {
               </tr>
             </thead>
             <tbody>
-              {rows.flatMap((doc) => doc.items.map((it) => {
-                const ref: ItemRef = { invoiceId: doc.invoiceId, productId: it.productId, kind: doc.kind };
-                const k = refKey(ref);
-                return (
-                  <tr key={k} style={it.selected ? { background: 'var(--accent-soft)' } : undefined}>
-                    <td>
-                      {it.selected ? (
-                        <span className="pill">{it.approved ? 'محدد' : 'بانتظار الموافقة'}</span>
-                      ) : (
-                        <input
-                          type="checkbox"
-                          checked={!!checked[k]}
-                          onChange={(e) => setChecked((p) => ({ ...p, [k]: e.target.checked }))}
-                        />
-                      )}
-                    </td>
+              {rows.flatMap((doc) => doc.items.flatMap((it) => {
+                const k = refKey({ invoiceId: doc.invoiceId, productId: it.productId, kind: doc.kind });
+                const split = it.picks.length > 0;
+                const info = (
+                  <>
                     <td><b>{it.productName}</b></td>
                     <td>{docLabel(doc.kind, doc.invoiceNo)}</td>
                     <td>{fmtDate(doc.date)}</td>
                     <td>{doc.supplierName || '—'}</td>
                     <td className="muted" style={{ fontSize: 12 }}>{doc.buyer || '—'}</td>
+                  </>
+                );
+                // كل كمية مختارة سطر لوحدها، وبعدها سطر بالباقي من نفس الصنف
+                const picks = it.picks.map((p) => (
+                  <tr key={p.id} style={{ background: 'var(--accent-soft)' }}>
+                    <td><span className="pill">{p.posted ? 'مرحّل' : p.approved ? 'محدد' : 'بانتظار الموافقة'}</span></td>
+                    {info}
                     <td className="num">
-                      {it.selected ? (
-                        <>
-                          {QTY(it.chosenQty ?? it.qty)}
-                          {it.chosenQty != null && <div className="muted" style={{ fontSize: 'var(--f11)' }}>من {QTY(it.qty)}</div>}
-                        </>
-                      ) : checked[k] ? (
-                        <div style={{ minWidth: 110 }}>
-                          <MoneyInput
-                            value={qtys[k] ?? ''}
-                            onChange={(v) => setQtys((p) => ({ ...p, [k]: v }))}
-                            placeholder={`الكل (${QTY(it.qty)})`}
-                          />
-                          <div className="muted" style={{ fontSize: 'var(--f11)', marginTop: 2 }}>من {QTY(it.qty)}</div>
-                        </div>
-                      ) : QTY(it.qty)}
+                      {QTY(p.qty)}
+                      {p.qty < it.qty && <div className="muted" style={{ fontSize: 'var(--f11)' }}>من {QTY(it.qty)}</div>}
                     </td>
                     {isAdmin && (
                       <td>
-                        {it.selected && (
-                          <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => remove.mutate(ref)}>
+                        {!p.posted && (
+                          <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => remove.mutate(p.id)}>
                             إزالة
                           </button>
                         )}
                       </td>
                     )}
                   </tr>
-                );
+                ));
+                if (!(it.left > 0)) return picks;
+                return [...picks, (
+                  <tr key={k} {...rowToggle(() => setChecked((p) => ({ ...p, [k]: !p[k] })))}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        aria-label={`تحديد ${it.productName}`}
+                        checked={!!checked[k]}
+                        onChange={(e) => setChecked((p) => ({ ...p, [k]: e.target.checked }))}
+                      />
+                    </td>
+                    {info}
+                    {/* ضغطة جنب خانة الكمية ماتلغيش التحديد أثناء الكتابة */}
+                    <td className="num" onClick={checked[k] ? (e) => e.stopPropagation() : undefined}>
+                      {checked[k] ? (
+                        <div style={{ minWidth: 110 }}>
+                          <MoneyInput
+                            value={qtys[k] ?? ''}
+                            onChange={(v) => setQtys((p) => ({ ...p, [k]: v }))}
+                            placeholder={`الكل (${QTY(it.left)})`}
+                          />
+                          <div className="muted" style={{ fontSize: 'var(--f11)', marginTop: 2 }}>
+                            {qtyOf(k) && qtyOf(k)! > 0 && qtyOf(k)! < it.left
+                              ? `يبقى ${QTY(it.left - qtyOf(k)!)}`
+                              : `${split ? 'الباقي' : 'من'} ${QTY(it.left)}`}
+                          </div>
+                        </div>
+                      ) : split ? (
+                        <>
+                          <b>الباقي {QTY(it.left)}</b>
+                          <div className="muted" style={{ fontSize: 'var(--f11)' }}>من {QTY(it.qty)}</div>
+                        </>
+                      ) : QTY(it.qty)}
+                    </td>
+                    {isAdmin && <td></td>}
+                  </tr>
+                )];
               }))}
             </tbody>
             <tfoot>
@@ -427,8 +524,8 @@ export function FixedPicker({ partner }: { partner: Partner }) {
 
       <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
         {isAdmin
-          ? 'عند تحديد صنف يمكن كتابة كمية معينة منه، والخانة الفارغة تعني كل الكمية. بعد الإضافة يُكتب المبلغ للوحدة أو النسبة لكل صنف من «الأصناف»، ثم ينتقل إلى الأرشيف.'
-          : 'عند تحديد صنف يمكن كتابة كمية معينة منه، والخانة الفارغة تعني كل الكمية. الأصناف المرسلة تنتظر موافقة المالك.'}
+          ? 'عند تحديد صنف يمكن كتابة كمية معينة منه، فتُضاف كصنف مستقل ويبقى الباقي متاحاً للاختيار. الخانة الفارغة تعني كل الباقي. بعد الإضافة يُكتب المبلغ للوحدة أو النسبة لكل صنف من «الأصناف»، ثم يُرحّل إلى كشف الحساب.'
+          : 'عند تحديد صنف يمكن كتابة كمية معينة منه، فتُضاف كصنف مستقل ويبقى الباقي متاحاً للاختيار. الخانة الفارغة تعني كل الباقي. الأصناف المرسلة تنتظر موافقة المالك.'}
       </div>
     </>
   );

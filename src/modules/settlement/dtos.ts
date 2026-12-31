@@ -246,13 +246,13 @@ export interface PartnerUpsertDto {
   note?: string;
 }
 
-/** (فاتورة شراء، صنف) — مفتاح صنف التصفية الثابتة. */
+/** (فاتورة شراء، صنف، كمية) — لإضافة صنف للتصفية الثابتة. */
 export interface ItemRef {
   /** uid المستند: فاتورة شراء، أو بيع خارجي لو `kind = 'deal'` */
   invoiceId: string;
   productId: string;
   kind?: 'invoice' | 'deal';
-  /** كمية معينة من الصنف عند الإضافة — بدونها كل الكمية */
+  /** كمية معينة من الصنف عند الإضافة — بدونها كل الباقي */
   qty?: number;
 }
 
@@ -284,8 +284,10 @@ export interface FixedItem extends ItemRef {
   qty: number;
   /** كمية الصنف في المستند كله */
   docQty: number;
-  /** اتختار جزء من الكمية مش كلها */
+  /** جزء من كمية المستند مش كلها */
   partial: boolean;
+  /** أقصى كمية لهذا الجزء: كمية المستند ناقص باقي الأجزاء */
+  maxQty: number;
   /** قيمة الكمية بالجنيه — أساس النسبة. `null` = فاتورة دولار غير مسعّرة */
   value: number | null;
   /** المبلغ للوحدة. `null` = مكتوبش بعد، فالمستحق مش محسوب. */
@@ -294,6 +296,9 @@ export interface FixedItem extends ItemRef {
   percent: number | null;
   amount: number | null;
 }
+
+/** المبلغ للوحدة أو النسبة — واحد منهم. */
+export type ItemRate = { rate: number } | { percent: number };
 
 /** نتيجة «اختيار الأصناف»: فاتورة شراء والأصناف المطابقة للبحث فيها. */
 /** ترحيل لكشف الحساب بأصنافه — زي الفاتورة. */
@@ -321,11 +326,10 @@ export interface ItemSearchInvoice {
     productName: string;
     unit: string | null;
     qty: number;
-    /** مختار لهذا الاسم */
-    selected: boolean;
-    approved: boolean;
-    /** الكمية المختارة لو جزء من الصنف، و`null` = كله */
-    chosenQty: number | null;
+    /** الباقي المتاح للاختيار */
+    left: number;
+    /** الأجزاء المختارة لهذا الاسم — كل كمية صنف لوحده */
+    picks: { id: string; qty: number; approved: boolean; posted: boolean }[];
   }[];
 }
 

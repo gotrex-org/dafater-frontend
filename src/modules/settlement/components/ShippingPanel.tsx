@@ -7,6 +7,7 @@ import { normalizeAr } from '@/lib/arabicSearch';
 import {
   useAddShipping, usePostItems, useRemoveShipping, useSetShippingAmount, useSettlementAdmin, useShippingCandidates,
 } from '../hooks';
+import { rowToggle } from '../rowToggle';
 import type { Partner, ShippingCandidate, ShippingVehicle } from '../dtos';
 
 /** رقم العربية (رأس + مقطورة)، وإلا رقم الكشف. */
@@ -89,7 +90,7 @@ export function ShippingPanel({ partner, vehicles }: { partner: Partner; vehicle
 
       <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
         {isAdmin
-          ? 'المبلغ نقدي لكل عربية، ويتخصم من صافي الأرباح والخسائر. «ترحيل لكشف الحساب» يسجّل العربيات المسعّرة مع الأصناف مرة واحدة، وتنتقل إلى الأرشيف بمبالغها المثبّتة. ربح العربية للمعلومة فقط.'
+          ? 'المبلغ نقدي لكل عربية، ويتخصم من صافي الأرباح والخسائر. «ترحيل لكشف الحساب» يسجّل العربيات المسعّرة مع الأصناف مرة واحدة، وتنتقل إلى الأرشيف، ويمكن تعديل مبلغها منه. ربح العربية للمعلومة فقط.'
           : 'المبلغ يظهر في كشف الحساب بعد الترحيل.'}
       </div>
     </>
@@ -100,6 +101,7 @@ function VehiclesTable({ partner, rows, isAdmin, archive }: {
   partner: Partner; rows: ShippingVehicle[]; isAdmin: boolean; archive: boolean;
 }) {
   const remove = useRemoveShipping(partner.id);
+  const [editing, setEditing] = useState<string | null>(null);
   const total = rows.reduce((s, v) => s + (v.amount ?? 0), 0);
   const cols = isAdmin ? 7 : 5;
 
@@ -134,14 +136,17 @@ function VehiclesTable({ partner, rows, isAdmin, archive }: {
                 <td className="num" style={{ color: tone(v.profit) }}>{v.profit == null ? '—' : EGP(v.profit)}</td>
               )}
               <td className="num" style={{ color: v.approved && !v.priced ? 'var(--debit)' : undefined }}>
-                {/* المرحّلة مبلغها مثبّت — يتعدّل بعد حذف الترحيل بس */}
-                {isAdmin && !v.posted ? <AmountCell partner={partner} vehicle={v} />
+                {/* المرحّلة تتعدّل بزر «تعديل» من الأرشيف، وكشف الحساب يتحدّث */}
+                {isAdmin && (!v.posted || editing === v.id)
+                  ? <AmountCell partner={partner} vehicle={v} onClose={v.posted ? () => setEditing(null) : undefined} />
                   : !v.approved ? <span className="pill">بانتظار الموافقة</span>
                   : <b>{v.amount == null ? 'بدون مبلغ' : EGP(v.amount)}</b>}
               </td>
               {isAdmin && (
                 <td>
-                  {!v.posted && (
+                  {v.posted ? editing !== v.id && (
+                    <button className="btn btn-ghost btn-sm" onClick={() => setEditing(v.id)}>تعديل</button>
+                  ) : (
                     <button
                       className="btn btn-ghost btn-sm"
                       disabled={remove.isPending}
@@ -169,25 +174,34 @@ function VehiclesTable({ partner, rows, isAdmin, archive }: {
   );
 }
 
-/** خانة المبلغ: تُكتب في الجدول وتُحفظ بالخروج منها. حفظها هو الموافقة على العربية. */
-function AmountCell({ partner, vehicle }: { partner: Partner; vehicle: ShippingVehicle }) {
+/**
+ * خانة المبلغ: تُكتب في الجدول وتُحفظ بالخروج منها. حفظها هو الموافقة على العربية.
+ * من الأرشيف (`onClose`) الحفظ بزر، لأنه يغيّر كشف الحساب.
+ */
+function AmountCell({ partner, vehicle, onClose }: { partner: Partner; vehicle: ShippingVehicle; onClose?: () => void }) {
   const set = useSetShippingAmount(partner.id);
   const [value, setValue] = useState(vehicle.amount == null ? '' : String(vehicle.amount));
   const [error, setError] = useState('');
 
   const save = () => {
     const s = value.trim();
-    if (!s) { setError(''); return; }
+    if (!s && !onClose) { setError(''); return; }
     const n = Number(s);
     if (!(n > 0)) return setError('اكتب مبلغاً أكبر من صفر');
-    if (n === vehicle.amount && vehicle.approved) return;
+    if (n === vehicle.amount && vehicle.approved) return onClose?.();
     setError('');
-    set.mutate({ id: vehicle.id, amount: n }, { onError: (e: any) => setError(e.message) });
+    set.mutate({ id: vehicle.id, amount: n }, { onSuccess: onClose, onError: (e: any) => setError(e.message) });
   };
 
   return (
     <div style={{ minWidth: 120 }}>
-      <MoneyInput value={value} onChange={(v) => { setValue(v); setError(''); }} onBlur={save} placeholder="0.00" />
+      <MoneyInput value={value} onChange={(v) => { setValue(v); setError(''); }} onBlur={onClose ? undefined : save} placeholder="0.00" />
+      {onClose && (
+        <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
+          <button className="btn btn-primary btn-sm" disabled={set.isPending} onClick={save}>{set.isPending ? '...' : 'حفظ'}</button>
+          <button className="btn btn-ghost btn-sm" disabled={set.isPending} onClick={onClose}>إلغاء</button>
+        </div>
+      )}
       {!vehicle.approved && <div className="muted" style={{ fontSize: 'var(--f11)', marginTop: 2 }}>بانتظار الموافقة</div>}
       {error && <div className="err-text" style={{ fontSize: 'var(--f11)', marginTop: 2 }}>{error}</div>}
     </div>
@@ -257,7 +271,12 @@ export function ShippingPicker({ partner }: { partner: Partner }) {
             </thead>
             <tbody>
               {rows.map((v) => (
-                <tr key={v.id} style={v.selected ? { background: 'var(--accent-soft)' } : undefined}>
+                <tr
+                  key={v.id}
+                  {...(v.selected
+                    ? { style: { background: 'var(--accent-soft)' } }
+                    : rowToggle(() => setChecked((p) => ({ ...p, [v.id]: !p[v.id] }))))}
+                >
                   <td>
                     {v.selected ? <span className="pill">{v.approved ? 'محددة' : 'بانتظار الموافقة'}</span> : (
                       <input

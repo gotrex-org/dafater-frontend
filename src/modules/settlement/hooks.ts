@@ -5,7 +5,7 @@ import { useAuth } from '@/lib/auth';
 import { settlementApi } from './api';
 import type {
   CapitalMovementInput, CreatePriceListDto, PartnerUpsertDto, PaymentInput, UpdatePriceListDto,
-  UpdateVehicleDto, ItemRef,
+  UpdateVehicleDto, ItemRate, ItemRef,
 } from './dtos';
 
 const KEY = 'settlement';
@@ -243,7 +243,7 @@ export function useAddItems(partnerId: string) {
 export function useRemoveItem(partnerId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (ref: ItemRef) => settlementApi.removeItem(partnerId, ref),
+    mutationFn: (itemId: string) => settlementApi.removeItem(partnerId, itemId),
     onSuccess: () => invalidateAll(qc),
   });
 }
@@ -251,8 +251,7 @@ export function useRemoveItem(partnerId: string) {
 export function useSetItemRate(partnerId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ ref, body }: { ref: ItemRef; body: { rate: number } | { percent: number } }) =>
-      settlementApi.setItemRate(partnerId, ref, body),
+    mutationFn: ({ id, body }: { id: string; body: ItemRate }) => settlementApi.setItemRate(partnerId, id, body),
     onSuccess: () => invalidateAll(qc),
   });
 }
@@ -260,7 +259,16 @@ export function useSetItemRate(partnerId: string) {
 export function useSetItemQty(partnerId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ ref, qty }: { ref: ItemRef; qty: number | null }) => settlementApi.setItemQty(partnerId, ref, qty),
+    mutationFn: ({ id, qty }: { id: string; qty: number | null }) => settlementApi.setItemQty(partnerId, id, qty),
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+/** تعديل صنف من الأرشيف: كميته ومبلغه مرة واحدة، وكشف الحساب يتحدّث. */
+export function useEditPosted(partnerId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: ItemRate & { qty: number | null } }) => settlementApi.editPosted(partnerId, id, body),
     onSuccess: () => invalidateAll(qc),
   });
 }
