@@ -55,6 +55,7 @@ export const SECTIONS: SectionDef[] = [
   { view: 'inventory',    href: '/inventory',    label: 'المخازن',           Component: InventoryView,  nav: true },
   { view: 'treasury',     href: '/treasury',     label: 'الخزنة',            Component: TreasuryView,   nav: true },
   { view: 'closing',      href: '/closing',      label: 'تقفيل الخزنة',      Component: ClosingView,    nav: true },
+  // سجل الأصناف داخل المخازن (قرار المالك 2026-12-31). يظهر في القائمة فقط لمن لا يفتح المخازن (inNav)
   { view: 'products',     href: '/products',     label: 'سجل الأصناف',       Component: ProductsView,   nav: true },
   { view: 'settings',     href: '/settings',     label: 'الإعدادات',         Component: SettingsView,   nav: true },
   { view: 'audit',        href: '/audit',        label: 'سجل النشاط',        Component: AuditView,      nav: true },
@@ -76,6 +77,10 @@ export const canOpenSection = (
   isPrimary: boolean,
 ) => (s.primaryOnly ? isPrimary : can(s.view));
 
+/** هل يظهر القسم في القائمة؟ */
+export const inNav = (s: SectionDef, can: (view: string) => boolean, isPrimary: boolean) =>
+  !!s.nav && canOpenSection(s, can, isPrimary) && !(s.view === 'products' && can('inventory'));
+
 /**
  * أول تاب المستخدم مسموح له بيه — بيستخدمها التوجيه بعد الدخول وبعد أي محاولة فتح
  * صفحة مش من حقه. حساب زي اللي بيشوف «تصفية» بس مابيشوفش لوحة التحكم أصلاً.
@@ -83,4 +88,4 @@ export const canOpenSection = (
 export const firstAllowedSection = (
   can: (view: string) => boolean,
   isPrimary: boolean,
-): SectionDef | undefined => SECTIONS.find((s) => s.nav && canOpenSection(s, can, isPrimary));
+): SectionDef | undefined => SECTIONS.find((s) => inNav(s, can, isPrimary));

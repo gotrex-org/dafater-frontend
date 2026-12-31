@@ -12,7 +12,7 @@ export function useDailyTasks() {
   return useQuery({
     queryKey: [KEY, user?.id],
     queryFn: getDailyTasks,
-    enabled: !!user,
+    enabled: !!user?.seesTasks,
     staleTime: 0,
     refetchInterval: 2 * 60_000, // شغل باقي المستخدمين
     retry: false,

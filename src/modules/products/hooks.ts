@@ -1,6 +1,7 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { warehouseKeys } from '../warehouses/hooks';
 import type { ListParams } from '@/lib/list-params';
 import { productsApi } from './api';
 import type { CreateProductDto, UpdateProductDto } from './dtos';
@@ -45,6 +46,12 @@ export function useProductMovements(id: string | null) {
   });
 }
 
+/** رصيد المخازن يعرض اسم الصنف وأسعاره، وهو في نفس الشاشة */
+const refreshProducts = (qc: QueryClient) => {
+  qc.invalidateQueries({ queryKey: productKeys.all });
+  qc.invalidateQueries({ queryKey: warehouseKeys.all });
+};
+
 export function useCreateProduct() {
   const qc = useQueryClient();
   return useMutation({
@@ -57,7 +64,7 @@ export function useUpdateProduct() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, dto }: { id: string; dto: UpdateProductDto }) => productsApi.update(id, dto),
-    onSuccess: () => qc.invalidateQueries({ queryKey: productKeys.all }),
+    onSuccess: () => refreshProducts(qc),
   });
 }
 
@@ -65,7 +72,7 @@ export function useDeleteProduct() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, ...opts }: { id: string; cascade?: boolean; archive?: boolean }) => productsApi.remove(id, opts),
-    onSuccess: () => qc.invalidateQueries({ queryKey: productKeys.all }),
+    onSuccess: () => refreshProducts(qc),
   });
 }
 

@@ -1,13 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { CustomerPortal } from '@/modules/portal/CustomerPortal';
 import { UnsavedProvider } from '@/lib/unsaved';
 import { WindowsProvider, SectionOutlet, useWindows } from '@/lib/windows';
 import {
-  SECTIONS, canOpenSection, firstAllowedSection, sectionByHref, type SectionDef,
+  SECTIONS, canOpenSection, firstAllowedSection, inNav, sectionByHref, type SectionDef,
 } from '@/lib/sections';
 import { useReminderDueCount } from '@/modules/reminders/hooks';
 import { useWarehouseDueCount } from '@/modules/warehouse-expenses/hooks';
@@ -25,13 +25,15 @@ import { announceTreasury, GO_EVENT, notificationIn, partyIn } from '@/lib/push'
 import { NotificationBell } from '@/modules/notifications/components/NotificationBell';
 import { notificationKeys, useSetRead } from '@/modules/notifications/hooks';
 import { useQueryClient } from '@tanstack/react-query';
+import { TasksBadge } from '@/modules/daily-tasks/components/TasksBadge';
+import { openDailyTasks } from '@/modules/daily-tasks/open';
 import { StartPanel } from '@/modules/daily-tasks/components/StartPanel';
 
 // Sections render as normal full pages inside <SectionOutlet/>, but each is a mounted
 // window with a "🗕 تصغير" button — minimizing sends it to the bottom dock with its state
 // intact. Route children aren't rendered here; the outlet renders the active section.
 function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimary: boolean; onLogout: () => void }) {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   const { navigateSection, newSection, activeSectionView, open: openWindow } = useWindows();
   const pathname = usePathname();
   const router = useRouter();
@@ -120,7 +122,7 @@ function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimar
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notified, qc, setRead]);
 
-  const navSections = SECTIONS.filter((s) => s.nav && canOpenSection(s, can, isPrimary));
+  const navSections = SECTIONS.filter((s) => inNav(s, can, isPrimary));
   const dueCount = (due?.count ?? 0) + (whDue?.count ?? 0);
 
   const navButton = (s: SectionDef) => ({
@@ -162,8 +164,11 @@ function Desktop({ userName, isPrimary, onLogout }: { userName: string; isPrimar
         <SideNav sections={navSections} buttonProps={navButton} open={menuOpen} onClose={closeMenu} onToggleMini={() => setNavMini(!mini)} userName={userName} onLogout={onLogout} />
       ) : (
         <nav className="tabs">
-          {navSections.map((s) => (
-            <button key={s.view} {...navButton(s)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>{s.label}{s.view === 'whatsapp' && <WhatsAppBadge />}</button>
+          {navSections.map((s, i) => (
+            <Fragment key={s.view}>
+              <button {...navButton(s)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>{s.label}{s.view === 'whatsapp' && <WhatsAppBadge />}</button>
+              {i === 0 && user?.seesTasks && <button type="button" style={{ background: 'none', border: 'none', cursor: 'pointer' }} onClick={openDailyTasks}>مهام معلقة<TasksBadge /></button>}
+            </Fragment>
           ))}
         </nav>
       )}

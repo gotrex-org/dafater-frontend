@@ -5,18 +5,12 @@ import { useRouter } from 'next/navigation';
 import { EGP } from '@/lib/format';
 import { useAuth } from '@/lib/auth';
 import { PageTitle, StatsGrid, StatCard, Spinner, DataTable, CollapsibleSection, type Column } from '@/components/common';
-import { openDailyTasks } from '../../daily-tasks/open';
-import { TasksBadge } from '../../daily-tasks/components/TasksBadge';
 import { useDashboard } from '../hooks';
 import { useReportSummary, useTopProducts, useInactiveClients } from '../../reports/hooks';
 import type { TreasuryAccount } from '../../treasury/dtos';
 
 type WhRow = { id: string; name: string; value: number };
 type TopRow = { id: string; name: string; role: string; balance: number };
-
-const TasksButton = () => (
-  <button className="btn btn-primary btn-sm" onClick={openDailyTasks}>مهام معلقة<TasksBadge /></button>
-);
 
 // The classic dashboard shown to every non-owner user (unchanged from before).
 function ClassicDashboard({ data, user, go }: { data: any; user: any; go: (p: string, v: string) => () => void }) {
@@ -36,7 +30,7 @@ function ClassicDashboard({ data, user, go }: { data: any; user: any; go: (p: st
   ];
   return (
     <>
-      <PageTitle title="لوحة التحكم" actions={<TasksButton />} />
+      <PageTitle title="لوحة التحكم" />
       <StatsGrid>
         <div onClick={go('/treasury', 'treasury')}><StatCard variant="blue" label="النقدية (ج.م)" value={EGP(data.cashByCurrency.EGP || 0)} /></div>
         <div onClick={go('/inventory', 'inventory')}><StatCard variant="gold" label="قيمة المخزون" value={EGP(data.inventoryValue)} /></div>
@@ -165,7 +159,6 @@ export function DashboardView() {
       <PageTitle title="لوحة التحكم" />
 
       <div className="toolbar">
-        <TasksButton />
         <button className="btn btn-ghost btn-sm" onClick={() => setEditing((v) => !v)}>{editing ? '✓ تم' : '⚙ تخصيص العرض'}</button>
         {editing && hidden.size > 0 && (
           <button className="btn btn-ghost btn-sm" onClick={() => { setHidden(new Set()); try { localStorage.removeItem(HIDE_KEY); } catch {} }}>إظهار الكل</button>

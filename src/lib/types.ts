@@ -29,4 +29,6 @@ export interface AuthUser {
   partyName?: string;
   /** مربوط باسم في التصفية — قسم التصفية يظهر له (تصفيته هو بس) */
   settlementLinked?: boolean;
+  /** تظهر له «مهام معلقة» */
+  seesTasks?: boolean;
 }

@@ -158,7 +158,7 @@ export function ProductCombobox({
       )}
       {!freeText && !allowCreate && !!q && !exactProduct && !value && !matches.length && (
         <div className="err-text" style={{ fontSize: 12, marginTop: 4 }}>
-          الصنف غير مسجّل. سجّله من تاب سجل الأصناف
+          الصنف غير مسجّل. سجّله من «سجل الأصناف» في المخازن
         </div>
       )}
       {open && matches.length > 0 && (

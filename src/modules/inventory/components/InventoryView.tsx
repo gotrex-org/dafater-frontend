@@ -10,6 +10,7 @@ import { useAuth } from '@/lib/auth';
 import { useAllWarehouses, useWarehouseStock, useCreateWarehouse, warehouseKeys } from '../../warehouses/hooks';
 import type { StockRow } from '../../warehouses/dtos';
 import { useUpdateProduct } from '../../products/hooks';
+import { ProductsManager } from '../../products/components/ProductsManager';
 import { ProductMovements } from './ProductMovements';
 import { LoansView } from '../../loans/components/LoansView';
 import { StockAdjustment } from '../../adjustments/components/StockAdjustment';
@@ -140,8 +141,9 @@ function PriceCell({
 export function InventoryView() {
   const { user, can } = useAuth();
   const canLoans = can('inventory.loans');
+  const canProducts = can('products');
   const canEditPrice = !!user?.admin || can('settings');
-  const [view, setView] = useState<'stock' | 'loans' | 'adjust' | 'transfer'>('stock');
+  const [view, setView] = useState<'stock' | 'loans' | 'adjust' | 'transfer' | 'products'>('stock');
   const [prod, setProd] = useState<StockRow | null>(null);
   const [printing, setPrinting] = useState(false);
   const { data: warehouses } = useAllWarehouses();
@@ -211,15 +213,20 @@ export function InventoryView() {
 
       {/* view switcher */}
       <div className="toolbar" style={{ marginBottom: 0 }}>
-        <div style={{ display: 'flex', gap: 4 }}>
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
           <button className={`btn btn-sm ${view === 'stock' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setView('stock')}>الرصيد</button>
           {canLoans && (
             <button className={`btn btn-sm ${view === 'loans' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setView('loans')}>البضاعة المعارة</button>
           )}
           <button className={`btn btn-sm ${view === 'adjust' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setView('adjust')}>تسوية المخزن</button>
           <button className={`btn btn-sm ${view === 'transfer' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setView('transfer')}>تحويل بين المخازن</button>
+          {canProducts && (
+            <button className={`btn btn-sm ${view === 'products' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setView('products')}>سجل الأصناف</button>
+          )}
         </div>
       </div>
+
+      {view === 'products' && canProducts && <div style={{ marginTop: 16 }}><ProductsManager /></div>}
 
       {view === 'transfer' && <div style={{ marginTop: 16 }}><StockTransfer defaultFrom={whId} /></div>}
 
@@ -236,7 +243,7 @@ export function InventoryView() {
         <div style={{ marginTop: 16 }}>
           <LoansView defaultWarehouseId={whId} />
         </div>
-      ) : (view !== 'adjust' && view !== 'transfer') && (
+      ) : (view !== 'adjust' && view !== 'transfer' && view !== 'products') && (
         <>
           <div className="toolbar">
             <div style={{ minWidth: 200 }}><Combobox options={warehouses?.data ?? []} value={whId} onChange={setWhId} placeholder="المخزن" /></div>

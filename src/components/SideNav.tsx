@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, type ButtonHTMLAttributes } from 'react';
+import { useAuth } from '@/lib/auth';
 import type { SectionDef } from '@/lib/sections';
 import { TasksBadge } from '@/modules/daily-tasks/components/TasksBadge';
 import { WhatsAppBadge } from '@/modules/whatsapp/components/WhatsAppBadge';
@@ -34,7 +35,7 @@ const GROUPS: { title: string; views: string[] }[] = [
   { title: '', views: ['dash', 'entry', 'whatsapp'] },
   { title: 'الحسابات', views: ['invoices', 'ledger', 'settlement'] },
   { title: 'النقل والشحن', views: ['manifests', 'driver-trips', 'clearance', 'contractors', 'shipping'] },
-  { title: 'المخازن والخزنة والأصناف', views: ['inventory', 'treasury', 'closing', 'products'] },
+  { title: 'المخازن والخزنة', views: ['inventory', 'treasury', 'closing', 'products'] },
   { title: 'الإدارة', views: ['today', 'audit', 'settings'] },
 ];
 
@@ -57,6 +58,7 @@ interface Props {
 }
 
 export function SideNav({ sections, buttonProps, open, onClose, onToggleMini, userName, onLogout }: Props) {
+  const { user } = useAuth();
   useEffect(() => {
     if (!open) return;
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -72,7 +74,7 @@ export function SideNav({ sections, buttonProps, open, onClose, onToggleMini, us
   ].filter((g) => g.items.length || !g.title);
 
   // «مهام معلقة» نافذة وليست قسماً، ومكانها بعد لوحة التحكم
-  const tasks = (
+  const tasks = user?.seesTasks && (
     <button key="tasks" type="button" title="مهام معلقة" onClick={() => { onClose(); openDailyTasks(); }}>
       <NavIcon name="tasks" /><span>مهام معلقة</span><TasksBadge />
     </button>
