@@ -69,6 +69,9 @@ export interface Manifest {
   deal?: { id: string; no: string; date: string } | null;
 }
 
+/** مستند مربوط بعربية أو رحلة أخرى، و`by` مكان ربطه. المستند يُربط مرة واحدة. */
+export interface LinkedDoc { docId: string; type: 'invoice' | 'deal'; by: string }
+
 export interface CreateManifestDto extends ManifestCosts {
   no?: string;
   /** ربط العربية بفاتورة — بتخلّيها تظهر كتاب جوّه الفاتورة (ManifestTabs) */

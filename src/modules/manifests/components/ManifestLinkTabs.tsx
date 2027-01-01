@@ -14,7 +14,7 @@ import { DriverTripEditor } from '../../driver-trips/components/DriverTripEditor
 import { DriverStatement } from '../../driver-trips/components/DriverStatement';
 import { useDriverTrips, useUpdateDriverTrip } from '../../driver-trips/hooks';
 import { useDeleteClearanceMovement, useUpdateClearanceMovement } from '../../clearance/hooks';
-import { useUpdateManifest, useVehicleShipping } from '../hooks';
+import { useLinkedDocs, useUpdateManifest, useVehicleShipping } from '../hooks';
 import { CustomsForm } from './ShippingCosts';
 import { ManifestEditor } from './ManifestEditor';
 import type { Manifest } from '../dtos';
@@ -138,6 +138,7 @@ export function InvoiceTab({ m, onBack }: { m: Manifest; onBack: () => void }) {
   const linked = !!(m.invoice || m.deal);
   const { data: invoicesPage, isLoading: li } = useInvoices(!linked && client ? { search: client, pageSize: 200 } : { pageSize: 1 });
   const { data: dealsPage, isLoading: ld } = useDeals(!linked && client ? { search: client, pageSize: 200 } : { pageSize: 1 });
+  const { by: linkedBy, isLoading: lk } = useLinkedDocs(client, m.id, !linked);
   const [err, setErr] = useState('');
   // معاينة فاتورة من القائمة قبل ربطها
   const [preview, setPreview] = useState<{ id: string; type: 'invoice' | 'deal'; label: string } | null>(null);
@@ -149,9 +150,9 @@ export function InvoiceTab({ m, onBack }: { m: Manifest; onBack: () => void }) {
 
   if (m.invoice || m.deal) {
     const label = m.invoice ? `الفاتورة ${m.invoice.no}` : `البيع الخارجي ${m.deal!.no}`;
-    // فك الربط يمسح الربط من الكشف فقط؛ الفاتورة نفسها ورحلة السائق تبقى كما هي
+    // فك الربط يصل إلى رحلة السائق أيضاً (من الـ API)؛ الفاتورة نفسها تبقى كما هي
     const unlink = () => {
-      if (!window.confirm(`فك ربط ${label} بكشف العربية ${m.no}؟`)) return;
+      if (!window.confirm(`فك ربط ${label} بكشف العربية ${m.no}${tripOf(m) ? ' وبرحلة السائق' : ''}؟`)) return;
       setErr('');
       updateManifest.mutate(
         { id: m.id, dto: { invoiceId: '', dealId: '' } },
@@ -181,6 +182,12 @@ export function InvoiceTab({ m, onBack }: { m: Manifest; onBack: () => void }) {
 
   const link = (id: string, type: 'invoice' | 'deal') => setLinking({ id, type });
   const canLink = can('manifests.edit');
+  // الفاتورة تُربط مرة واحدة: المربوطة يظهر مكان ربطها بدل زر الربط
+  const linkCell = (id: string, type: 'invoice' | 'deal') => {
+    const by = linkedBy.get(`${type === 'deal' ? 'deal' : 'inv'}:${id}`);
+    if (by) return <span className="pill">مربوطة: {by}</span>;
+    return canLink && <button className="btn btn-ghost btn-sm" disabled={updateManifest.isPending} onClick={(e) => { e.stopPropagation(); link(id, type); }}>ربط بهذه العربية</button>;
+  };
 
   if (preview) {
     return (
@@ -188,7 +195,9 @@ export function InvoiceTab({ m, onBack }: { m: Manifest; onBack: () => void }) {
         <div className="toolbar no-print">
           <button className="btn btn-ghost btn-sm" onClick={() => setPreview(null)}>→ رجوع لقائمة الفواتير</button>
           <span className="muted" style={{ fontSize: 13 }}>معاينة {preview.label}</span>
-          {canLink && (
+          {linkedBy.has(`${preview.type === 'deal' ? 'deal' : 'inv'}:${preview.id}`) ? (
+            <span className="pill sp">مربوطة: {linkedBy.get(`${preview.type === 'deal' ? 'deal' : 'inv'}:${preview.id}`)}</span>
+          ) : canLink && (
             <button
               className="btn btn-primary btn-sm sp" disabled={updateManifest.isPending}
               onClick={() => link(preview.id, preview.type)}
@@ -208,10 +217,10 @@ export function InvoiceTab({ m, onBack }: { m: Manifest; onBack: () => void }) {
       <div>
         <b style={{ fontSize: 15 }}>لا توجد فاتورة مربوطة بهذه العربية</b>
         <div className="muted" style={{ fontSize: 13 }}>
-          اختر فاتورة أو عملية بيع خارجي للعميل {client || '—'}. اضغط على الفاتورة لعرضها قبل الربط. عند الربط تنزل أصنافها في الكشف، ويمكن تعديلها قبل الحفظ. الربط يظهر في الفاتورة وفي رحلة السائق.
+          اختر فاتورة أو عملية بيع خارجي للعميل {client || '—'}. اضغط على الفاتورة لعرضها قبل الربط. عند الربط تنزل أصنافها في الكشف، ويمكن تعديلها قبل الحفظ. الربط يظهر في الفاتورة وفي رحلة السائق. الفاتورة تُربط بعربية واحدة فقط.
         </div>
       </div>
-      {li || ld ? <Spinner /> : invoices.length + deals.length === 0 ? (
+      {li || ld || lk ? <Spinner /> : invoices.length + deals.length === 0 ? (
         <div className="muted" style={{ fontSize: 13 }}>لا توجد فواتير لهذا العميل.</div>
       ) : (
         <div className="tbl-wrap">
@@ -224,7 +233,7 @@ export function InvoiceTab({ m, onBack }: { m: Manifest; onBack: () => void }) {
                   <tr key={`i${i.id}`} style={{ cursor: 'pointer' }} title="اضغط لعرض الفاتورة" onClick={() => setPreview({ id: i.id, type: 'invoice', label })}>
                     <td><b style={{ color: 'var(--accent)', textDecoration: 'underline' }}>{label}</b></td>
                     <td className="muted">{fmtDate(i.date)}</td>
-                    <td>{canLink && <button className="btn btn-ghost btn-sm" disabled={updateManifest.isPending} onClick={(e) => { e.stopPropagation(); link(i.id, 'invoice'); }}>ربط بهذه العربية</button>}</td>
+                    <td>{linkCell(i.id, 'invoice')}</td>
                   </tr>
                 );
               })}
@@ -234,7 +243,7 @@ export function InvoiceTab({ m, onBack }: { m: Manifest; onBack: () => void }) {
                   <tr key={`d${d.id}`} style={{ cursor: 'pointer' }} title="اضغط لعرض العملية" onClick={() => setPreview({ id: d.id, type: 'deal', label })}>
                     <td><b style={{ color: 'var(--accent)', textDecoration: 'underline' }}>{label}</b></td>
                     <td className="muted">{fmtDate(d.date)}</td>
-                    <td>{canLink && <button className="btn btn-ghost btn-sm" disabled={updateManifest.isPending} onClick={(e) => { e.stopPropagation(); link(d.id, 'deal'); }}>ربط بهذه العربية</button>}</td>
+                    <td>{linkCell(d.id, 'deal')}</td>
                   </tr>
                 );
               })}

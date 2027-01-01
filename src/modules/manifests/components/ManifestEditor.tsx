@@ -14,7 +14,7 @@ import { useAllProducts } from '../../products/hooks';
 import { useAllParties } from '../../parties/hooks';
 import { useInvoices } from '../../invoices/hooks';
 import { useDeals } from '../../deals/hooks';
-import { useCreateManifest, useUpdateManifest } from '../hooks';
+import { useCreateManifest, useLinkedDocs, useUpdateManifest } from '../hooks';
 import { manifestsApi } from '../api';
 import { invoicesApi } from '../../invoices/api';
 import { dealsApi } from '../../deals/api';
@@ -78,6 +78,14 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest, linkTo, 
     clientName.trim() ? { search: clientName.trim(), pageSize: 200 } : {},
   );
   const clientDeals = (dealsPage?.data ?? []).filter((d) => d.client?.name === clientName.trim());
+
+  // الفاتورة تُربط مرة واحدة: المربوطة بعربية أو رحلة أخرى تظهر معطّلة ومعها مكان ربطها
+  const { by: linkedBy, isLoading: loadingLinked } = useLinkedDocs(clientName, manifest?.id);
+  const taken = linkedBy.get(link);
+  const docOption = (value: string, label: string) => {
+    const by = linkedBy.get(value);
+    return <option key={value} value={value} disabled={!!by && value !== link}>{by ? `${label} (مربوطة: ${by})` : label}</option>;
+  };
 
   // Auto-fill manifest number when clientName is set/changed (create mode only)
   useEffect(() => {
@@ -374,22 +382,14 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest, linkTo, 
             <select
               value={link}
               onChange={(e) => pickLink(e.target.value)}
-              disabled={!clientName.trim() || loadingInvoices || loadingDeals || loadingDocItems}
+              disabled={!clientName.trim() || loadingInvoices || loadingDeals || loadingLinked || loadingDocItems}
               style={{ width: '100%', padding: '11px 12px', border: '1.5px solid var(--line)', borderRadius: 10, background: '#fff' }}
             >
               <option value="">
                 {!clientName.trim() ? 'اختر العميل أولاً' : loadingInvoices || loadingDeals ? 'جاري التحميل…' : 'كشف مستقل — غير مرتبط بفاتورة'}
               </option>
-              {clientInvoices.map((inv) => (
-                <option key={inv.id} value={`inv:${inv.id}`}>
-                  فاتورة {inv.kind === 'SALE' ? 'بيع' : 'شراء'} رقم {inv.no} — {fmtDate(inv.date)}
-                </option>
-              ))}
-              {clientDeals.map((d) => (
-                <option key={d.id} value={`deal:${d.id}`}>
-                  بيع خارجي رقم {d.no} — {fmtDate(d.date)}
-                </option>
-              ))}
+              {clientInvoices.map((inv) => docOption(`inv:${inv.id}`, `فاتورة ${inv.kind === 'SALE' ? 'بيع' : 'شراء'} رقم ${inv.no} — ${fmtDate(inv.date)}`))}
+              {clientDeals.map((d) => docOption(`deal:${d.id}`, `بيع خارجي رقم ${d.no} — ${fmtDate(d.date)}`))}
               {/* المستند المربوط يبقى ظاهراً حتى قبل تحميل القائمة */}
               {invoiceId && !clientInvoices.some((inv) => inv.id === invoiceId) && (
                 <option value={link}>
@@ -402,6 +402,7 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest, linkTo, 
                 <option value={link}>بيع خارجي{manifest?.deal?.no ? ` رقم ${manifest.deal.no}` : ''}</option>
               )}
             </select>
+            {taken && <div className="err-text" style={{ fontSize: 12, marginTop: 4 }}>الفاتورة مربوطة بالفعل: {taken}</div>}
             {loadingDocItems && <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>جاري تحميل أصناف الفاتورة…</div>}
             {docItemsErr && <div className="err-text" style={{ fontSize: 12, marginTop: 4 }}>{docItemsErr}</div>}
           </Field>

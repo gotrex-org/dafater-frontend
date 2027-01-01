@@ -22,6 +22,17 @@ export function useManifest(id: string | null) {
   });
 }
 
+/** فواتير العميل المربوطة بعربية أو رحلة أخرى: مكان الربط لكل مستند، بمفتاح 'inv:uid' أو 'deal:uid'. */
+export function useLinkedDocs(clientName: string, manifestId?: string, enabled = true) {
+  const name = clientName.trim();
+  const q = useQuery({
+    queryKey: ['manifests', 'linked-docs', name, manifestId ?? ''],
+    queryFn: () => manifestsApi.linkedDocs(name, manifestId),
+    enabled: enabled && !!name,
+  });
+  return { ...q, by: new Map((q.data ?? []).map((d) => [`${d.type === 'deal' ? 'deal' : 'inv'}:${d.docId}`, d.by])) };
+}
+
 /** ربط الكشف بفاتورة أو فكّه بيغيّر ربح العربية وتقرير الشحن — فالتقارير والفواتير بتتحدّث معاه. */
 function invalidateLinked(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: manifestKeys.all });
