@@ -5,7 +5,8 @@ import { PageTitle } from '@/components/common';
 import { normalizeAr } from '@/lib/arabicSearch';
 import { newDraftId } from '@/lib/drafts';
 import { QTY } from '@/lib/format';
-import { cairoDay } from '../../whatsapp/format';
+import { useAllProducts } from '../../products/hooks';
+import { cairoDay, cairoTime, shortDay } from '../../whatsapp/format';
 import { useCreateAdjustment } from '../../adjustments/hooks';
 import { InvoiceEditor } from '../../invoices/components/InvoiceEditor';
 import { ManifestEditor } from '../../manifests/components/ManifestEditor';
@@ -14,7 +15,7 @@ import { useAllWarehouses } from '../../warehouses/hooks';
 import { waGroupsApi } from '../api';
 import { DIRECTION, type WaGroup } from '../dtos';
 import { useWaAction } from '../hooks';
-import type { Prepare } from './MessagePanel';
+import { otherUnits, type Prepare } from './MessagePanel';
 
 function Adjustment({ p, group, onSaved, onClose }: { p: Prepare; group: WaGroup; onSaved: (uids: string[]) => void; onClose: () => void }) {
   const rows = p.message.movements.filter((m) => m.direction === p.direction);
@@ -57,19 +58,25 @@ function Adjustment({ p, group, onSaved, onClose }: { p: Prepare; group: WaGroup
 
 /** يفتح شاشة دفاتر المعتادة مليئة من الرسالة. الحفظ منها هو التأكيد، وبعده تُربط الحركة بالمستند. */
 export function PrepareRecord({ p, group, onClose }: { p: Prepare; group: WaGroup; onClose: () => void }) {
-  const [day] = useState(() => cairoDay(p.message.sentAt));
+  const [day] = useState(() => p.message.docDate ?? cairoDay(p.message.sentAt));
+  const { data: products } = useAllProducts();
   const link = useWaAction((uids: string[]) => waGroupsApi.record(p.message.id, { direction: p.direction, type: p.type, uids, always: p.always }));
   const { data: parties } = useAllParties(p.type === 'PURCHASE' ? 'SUPPLIER' : 'CLIENT');
   const rows = p.message.movements.filter((m) => m.direction === p.direction);
   const said = rows.find((r) => r.partyName)?.partyName;
   const party = said ? parties?.data.find((x) => normalizeAr(x.name) === normalizeAr(said)) : undefined;
-  const note = `من جروب ${group.name}`;
+  const { docNo, docTotal, sameDoc } = p.message;
+  const note = `من جروب ${group.name}${docNo ? `، إذن رقم ${docNo}` : ''}`;
   // المستند محفوظ فعلاً، فالفشل هنا في الربط وحده
   const connect = (uids: string[], done?: () => void) => link.mutateAsync(uids)
     .catch((e) => window.alert(`تم حفظ المستند، ولم يتم ربطه بالرسالة: ${e.message}`)).then(done);
   if (p.type === 'ADJUSTMENT') return <Adjustment p={p} group={group} onClose={onClose} onSaved={(uids) => connect(uids, onClose)} />;
   if (!parties) return <p className="muted">جاري التحميل…</p>;
-  const hint = <p className="card wg-hint">{DIRECTION[p.direction]}: {rows.map((r) => `${QTY(r.qty)} ${r.unit ?? ''} ${r.item}`).join('، ')}{said && !party && `. مكتوب في الرسالة: ${said}`}</p>;
+  const hint = <p className="card wg-hint">{DIRECTION[p.direction]}: {rows.map((r) => `${QTY(r.qty)} ${r.unit ?? ''} ${r.item}`).join('، ')}{said && !party && `. مكتوب في الرسالة: ${said}`}{docTotal ? `. إجمالي الورقة ${QTY(docTotal)}` : ''}
+    {sameDoc && <b className="wg-warn">إذن رقم {docNo} سُجل من رسالة {shortDay(sameDoc)} {cairoTime(sameDoc)}. راجعها قبل الحفظ حتى لا يتكرر.</b>}
+    {otherUnits(rows, products?.data).map((u) => <b key={u} className="wg-warn">{u}. راجع الكمية قبل الحفظ.</b>)}
+    {rows.some((r) => !r.product) && <b className="wg-warn">اختر الصنف في الفاتورة لما هو غير مسجل في سجل الأصناف: {rows.filter((r) => !r.product).map((r) => r.item).join('، ')}</b>}
+  </p>;
   if (p.type === 'MANIFEST') {
     return <>{hint}<ManifestEditor
       onClose={onClose} onCreated={onClose} onSaved={(m) => connect([m.id])}
@@ -82,7 +89,7 @@ export function PrepareRecord({ p, group, onClose }: { p: Prepare; group: WaGrou
       id: newDraftId(), type: 'invoice', title: 'فاتورة شراء', party: party?.name ?? '', updatedAt: Date.now(),
       data: { kind: 'PURCHASE', state: {
         no: '', date: day, partyId: party?.id ?? '', directSale: false, warehouseId: group.warehouse?.id ?? '', treasuryId: '', paid: '', discount: '', fake: false, note, charges: [],
-        lines: rows.map((r) => ({ productId: r.product?.id ?? '', qty: String(r.qty), price: '' })),
+        lines: rows.map((r) => ({ productId: r.product?.id ?? '', qty: String(r.qty), price: r.price === null ? '' : String(r.price) })),
       } },
     }}
   /></>;

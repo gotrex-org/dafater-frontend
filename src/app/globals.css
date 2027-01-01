@@ -1505,6 +1505,18 @@ nav.tabs .task-badge { margin-inline-start: 6px; }
 .wg-chat .wa-older, .wg-chat .wa-empty { align-self: center; }
 .wg-chat footer .btn { margin-inline-start: auto; }
 .wg-read { display: grid; gap: 3px; font-size: 14px; }
+/* قراءة الرسالة فوق، والأزرار تحتها */
+.wg-foot { flex-wrap: wrap; }
+.wg-foot .wg-read { flex: 1 1 100%; }
+.wg-actions { display: flex; gap: 8px; width: 100%; }
+.wa-msg footer .wg-actions .btn { margin: 0; }
+.wg-paper, .wg-price, .wg-total { font-weight: 700; }
+.wg-price { font-variant-numeric: tabular-nums; }
+.wg-total { color: var(--credit); margin: 0; }
+.wg-todo { color: #7a5a14; font-weight: 700; font-size: 13.5px; }
+.wg-claude { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.wg-claude p { margin: 4px 0 0; }
+.wg-hint b { display: block; margin-top: 6px; }
 .wg-ask { color: #7a5a14; font-weight: 700; margin: 0; }
 .wg-teach { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
 .wg-teach > section { padding: 16px; display: grid; gap: 10px; }

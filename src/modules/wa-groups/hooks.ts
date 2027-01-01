@@ -16,7 +16,7 @@ export function useLink() {
     refetchInterval: (s) => (s.state.data && (s.state.data.phase !== 'idle' || s.state.data.reading) ? 2_000 : 30_000),
   });
   const busy = !!q.data && (q.data.phase !== 'idle' || q.data.reading);
-  const mark = q.data ? `${busy}|${q.data.lastSyncAt}|${q.data.linked}` : '';
+  const mark = q.data ? `${busy}|${q.data.lastSyncAt}|${q.data.linked}|${q.data.waiting}` : '';
   const seen = useRef('');
   useEffect(() => {
     if (seen.current && mark !== seen.current) qc.invalidateQueries({ queryKey: ALL });

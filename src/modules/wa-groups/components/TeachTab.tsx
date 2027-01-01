@@ -7,7 +7,7 @@ import { waGroupsApi } from '../api';
 import { DIRECTION, RECORD, RECORD_FOR, type GroupSettings, type RecordType, type WaGroup } from '../dtos';
 import { useRules, useWaAction } from '../hooks';
 
-export function TeachTab({ group, canRead }: { group: WaGroup; canRead: boolean }) {
+export function TeachTab({ group }: { group: WaGroup }) {
   const { data: warehouses } = useAllWarehouses();
   const { data: rules } = useRules(group.id);
   const [text, setText] = useState(group.instructions);
@@ -44,8 +44,8 @@ export function TeachTab({ group, canRead }: { group: WaGroup; canRead: boolean 
         ))}
         <hr />
         <p className="muted">بعد تغيير التعليمات، يمكنك قراءة آخر 7 أيام من جديد. ما راجعته بنفسك لا يتغيّر.</p>
-        <button className="btn btn-ghost btn-sm" disabled={!canRead || reread.isPending} onClick={() => reread.mutate()}>قراءة آخر 7 أيام من جديد</button>
-        {reread.data && <p className="muted" role="status">ستتم قراءة {reread.data.count} رسالة من جديد.</p>}
+        <button className="btn btn-ghost btn-sm" disabled={reread.isPending} onClick={() => reread.mutate()}>قراءة آخر 7 أيام من جديد</button>
+        {reread.data && <p className="muted" role="status">رسائل تنتظر القراءة من جديد: {reread.data.count}</p>}
         {error && <p className="err-text">{error.message}</p>}
         {user?.linksWa && <button className="btn btn-ghost btn-sm" disabled={remove.isPending} onClick={() => { if (window.confirm('إيقاف متابعة هذا الجروب؟ رسائله وما تعلمه الـ agent تبقى، وترجع لو أضفته مرة أخرى.')) remove.mutate(); }}>إيقاف متابعة الجروب</button>}
       </section>
