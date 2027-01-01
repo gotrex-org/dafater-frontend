@@ -47,7 +47,7 @@ export function TeachTab({ group, canRead }: { group: WaGroup; canRead: boolean 
         <button className="btn btn-ghost btn-sm" disabled={!canRead || reread.isPending} onClick={() => reread.mutate()}>قراءة آخر 7 أيام من جديد</button>
         {reread.data && <p className="muted" role="status">ستتم قراءة {reread.data.count} رسالة من جديد.</p>}
         {error && <p className="err-text">{error.message}</p>}
-        {user?.isPrimary && <button className="btn btn-ghost btn-sm" disabled={remove.isPending} onClick={() => { if (window.confirm('إيقاف متابعة هذا الجروب؟ رسائله وما تعلمه الـ agent تبقى، وترجع لو أضفته مرة أخرى.')) remove.mutate(); }}>إيقاف متابعة الجروب</button>}
+        {user?.linksWa && <button className="btn btn-ghost btn-sm" disabled={remove.isPending} onClick={() => { if (window.confirm('إيقاف متابعة هذا الجروب؟ رسائله وما تعلمه الـ agent تبقى، وترجع لو أضفته مرة أخرى.')) remove.mutate(); }}>إيقاف متابعة الجروب</button>}
       </section>
       <section className="card">
         <h3>ما تعلمه الـ agent</h3>

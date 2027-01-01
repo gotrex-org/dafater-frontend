@@ -1445,6 +1445,7 @@ nav.tabs .task-badge { margin-inline-start: 6px; }
 .wg-link p, .wg-link ol { margin: 0; line-height: 1.6; }
 .wg-link ol { padding-inline-start: 20px; }
 .wg-qr { width: min(260px, 100%); height: auto; justify-self: center; border: 1px solid var(--line); border-radius: 10px; }
+.wg-code { justify-self: center; padding: 12px 18px; border: 1px solid var(--line); border-radius: 10px; font-size: 30px; font-weight: 800; letter-spacing: 3px; user-select: all; }
 .wg-link-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
 .wg-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .wg-row .wg-input { flex: 1 1 180px; width: auto; }

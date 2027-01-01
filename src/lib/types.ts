@@ -31,4 +31,6 @@ export interface AuthUser {
   settlementLinked?: boolean;
   /** تظهر له «مهام معلقة» */
   seesTasks?: boolean;
+  /** يربط رقم واتساب ويختار الجروبات */
+  linksWa?: boolean;
 }

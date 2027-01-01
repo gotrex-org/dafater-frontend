@@ -41,21 +41,21 @@ export function GroupList({ groups, linked, busy, current, onOpen }: { groups: W
   return (
     <section className="wg-groups">
       <h2>الجروبات</h2>
-      {user?.isPrimary && (
+      {user?.linksWa && (
         <form className="wg-row" onSubmit={(e) => { e.preventDefault(); if (name.trim()) add.mutate(name.trim(), { onSuccess: () => setName('') }); }}>
           <input className="wg-input" aria-label="اسم الجروب" placeholder="اسم الجروب كما هو في واتساب" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
           <button className="btn btn-primary btn-sm" disabled={!name.trim() || add.isPending}>إضافة</button>
         </form>
       )}
       {add.error && <p className="err-text">{add.error.message}</p>}
-      {groups.map((g) => (g.status === 'NOT_FOUND' || g.status === 'NOT_GROUP' ? <Missing key={g.id + g.name} g={g} owner={!!user?.isPrimary} /> : (
+      {groups.map((g) => (g.status === 'NOT_FOUND' || g.status === 'NOT_GROUP' ? <Missing key={g.id + g.name} g={g} owner={!!user?.linksWa} /> : (
         <button key={g.id} className="card wg-group" aria-current={g.id === current} onClick={() => onOpen(g.id)}>
           <span className="wg-link-head"><b>{g.name}</b>{g.review ? <span className="wg-review">{g.review} تحتاج مراجعة</span> : g.status === 'FOUND' && <span className="pill">تم العثور عليه</span>}</span>
           <span className="muted">{g.status === 'SEARCHING' ? (!linked ? 'سيتم البحث عنه بعد الربط' : busy ? 'جاري البحث عنه في واتساب…' : 'سيتم البحث عنه في التحديث القادم') : g.warehouse?.name ?? 'لم يُحدد المخزن'}</span>
           {g.digest && <span className="wg-digest">{g.digest.text}</span>}
         </button>
       )))}
-      {!groups.length && <p className="muted">{user?.isPrimary ? 'اكتب اسم أول جروب.' : 'لا توجد جروبات بعد.'}</p>}
+      {!groups.length && <p className="muted">{user?.linksWa ? 'اكتب اسم أول جروب.' : 'لا توجد جروبات بعد.'}</p>}
     </section>
   );
 }

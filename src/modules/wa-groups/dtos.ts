@@ -4,7 +4,7 @@ export type ReadStatus = 'PENDING' | 'READ' | 'UNCLEAR' | 'FAILED';
 
 export interface LinkStatus {
   linked: boolean; phone: string | null; browser: boolean; group: string | null; lastSyncAt: string | null; nextSyncAt: string | null; lastError: string | null;
-  phase: 'idle' | 'connecting' | 'qr' | 'syncing'; qr: string | null; reader: boolean; readerError: string | null; reading: boolean;
+  phase: 'idle' | 'connecting' | 'qr' | 'syncing'; qr: string | null; code: string | null; reader: boolean; readerError: string | null; reading: boolean;
 }
 
 export interface WaGroup {

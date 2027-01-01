@@ -4,7 +4,8 @@ import type { Direction, GroupMessage, GroupSettings, Learned, LinkStatus, Readi
 const quiet = { silent: true };
 export const waGroupsApi = {
   link: () => api.get<LinkStatus>('/wa-groups/link'),
-  startLink: () => api.post('/wa-groups/link', undefined, quiet),
+  /** برقم: كود يُكتب على الموبايل. بدونه: كود يُصوَّر */
+  startLink: (phone?: string) => api.post('/wa-groups/link', { phone }, quiet),
   cancelLink: () => api.post('/wa-groups/link/cancel', undefined, quiet),
   // الفصل ينتظر رد واتساب
   unlink: () => http.delete('/wa-groups/link', { timeout: 60_000 }),

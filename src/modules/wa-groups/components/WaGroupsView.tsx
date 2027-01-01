@@ -62,7 +62,7 @@ export function WaGroupsView() {
               {groups && <GroupList groups={groups} linked={link.linked} busy={link.phase !== 'idle'} current={group?.id} onOpen={setPicked} />}
             </aside>
             {group ? <GroupPanel key={group.id} group={group} canRead={link.reader} onBack={() => setPicked('')} onOpen={setMessage} />
-              : <section className="wg-main wg-start"><p className="muted">{user?.isPrimary ? 'اكتب اسم الجروب كما هو في واتساب، واربط الرقم. سيبحث دفاتر عنه ويخبرك هل وجده.' : 'لا توجد جروبات بعد.'}</p></section>}
+              : <section className="wg-main wg-start"><p className="muted">{user?.linksWa ? 'اكتب اسم الجروب كما هو في واتساب، واربط الرقم. سيبحث دفاتر عنه ويخبرك هل وجده.' : 'لا توجد جروبات بعد.'}</p></section>}
           </div>
         )}
         {message && group && !prepare && <MessagePanel key={message} id={message} group={group} onClose={() => setMessage('')} onPrepare={setPrepare} />}

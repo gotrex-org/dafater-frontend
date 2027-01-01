@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { cairoDay, cairoTime } from '../../whatsapp/format';
 import { waGroupsApi } from '../api';
@@ -8,9 +9,11 @@ import { useWaAction } from '../hooks';
 
 const when = (at: string) => `${cairoDay(at) === cairoDay(new Date()) ? '' : `${cairoDay(at).slice(5).split('-').reverse().join('/')} `}${cairoTime(at)}`;
 
-/** ربط الرقم بـ QR، أو حالته بعد الربط. */
+/** ربط برقم الموبايل أو بتصوير كود، أو حالة الرقم بعد الربط. */
 export function LinkCard({ link }: { link: LinkStatus }) {
   const { user } = useAuth();
+  const [phone, setPhone] = useState('');
+  const [copied, setCopied] = useState(false);
   const start = useWaAction(waGroupsApi.startLink);
   const cancel = useWaAction(waGroupsApi.cancelLink);
   const sync = useWaAction(waGroupsApi.sync);
@@ -22,7 +25,20 @@ export function LinkCard({ link }: { link: LinkStatus }) {
     return (
       <section className="card wg-link">
         <h2>ربط واتساب</h2>
-        {!user?.isPrimary ? <p className="muted">الرقم غير مربوط. الربط من حساب المالك.</p> : link.qr ? (
+        {!user?.linksWa ? <p className="muted">الرقم غير مربوط.</p> : link.code ? (
+          <>
+            <output className="wg-code" dir="ltr" aria-label="كود الربط">{link.code.slice(0, 4)}-{link.code.slice(4)}</output>
+            <div className="wg-row">
+              <button className="btn btn-primary btn-sm" onClick={() => navigator.clipboard?.writeText(link.code!).then(() => setCopied(true), () => {})}>{copied ? 'تم النسخ' : 'نسخ الكود'}</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => cancel.mutate()}>إلغاء</button>
+            </div>
+            <ol>
+              <li>افتح واتساب أو واتساب بيزنس صاحب الرقم</li>
+              <li>الإعدادات، ثم «الأجهزة المرتبطة»، ثم «ربط جهاز»</li>
+              <li>اضغط «الربط برقم الهاتف» تحت الكاميرا، واكتب الكود</li>
+            </ol>
+          </>
+        ) : link.qr ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="wg-qr" src={link.qr} alt="كود الربط" />
@@ -37,7 +53,11 @@ export function LinkCard({ link }: { link: LinkStatus }) {
           <>
             <p className="muted">يفتح دفاتر واتساب ويب، ويدخل الجروبات التي تكتب أسماءها فقط، وينسخ رسائلها. لا يرسل شيئاً، لكن الرسائل ستظهر مقروءة لأعضاء الجروب.</p>
             <p className="wg-warn">الفتح الآلي مخالف لشروط واتساب، وقد يوقف واتساب الرقم.</p>
-            <button className="btn btn-primary" disabled={start.isPending || !link.browser} onClick={() => start.mutate()}>عرض كود الربط</button>
+            <form className="wg-row" onSubmit={(e) => { e.preventDefault(); setCopied(false); start.mutate(phone); }}>
+              <input className="wg-input" type="tel" dir="ltr" autoComplete="tel" aria-label="رقم الموبايل" placeholder="رقم واتساب" maxLength={40} value={phone} onChange={(e) => setPhone(e.target.value)} />
+              <button className="btn btn-primary" disabled={start.isPending || !link.browser || !phone.trim()}>ربط برقم الموبايل</button>
+            </form>
+            <button className="btn btn-ghost btn-sm" disabled={start.isPending || !link.browser} onClick={() => start.mutate(undefined)}>الربط بتصوير كود من جهاز آخر</button>
             {!link.browser && <p className="muted">المتصفح غير مجهّز على السيرفر.</p>}
           </>
         )}
@@ -56,7 +76,7 @@ export function LinkCard({ link }: { link: LinkStatus }) {
       {error && !working && <p className="err-text">{error}</p>}
       <div className="wg-row">
         <button className="btn btn-primary btn-sm" disabled={working || sync.isPending} onClick={() => sync.mutate()}>تحديث الآن</button>
-        {user?.isPrimary && (
+        {user?.linksWa && (
           <button
             className="btn btn-ghost btn-sm" disabled={working || unlink.isPending}
             onClick={() => { if (window.confirm('فصل الرقم من دفاتر؟ الرسائل المحفوظة وما تعلمه الـ agent يبقى. احذف الجهاز أيضاً من «الأجهزة المرتبطة» على الموبايل.')) unlink.mutate(); }}
