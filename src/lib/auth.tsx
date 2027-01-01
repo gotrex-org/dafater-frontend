@@ -168,7 +168,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // التقفيل لمن حُدد له فقط، حتى المالك لا يراه
     if (view === 'closing') return !!user.closeTreasuryIds?.length;
     // وارد واتساب للمالك ولمن أعطاه الصلاحية، والمدير لا يدخل تلقائياً
-    if (view === 'whatsapp') return !!user.isPrimary || user.views.includes('whatsapp');
+    if (view === 'whatsapp' || view === 'wa-groups') return !!user.isPrimary || user.views.includes('whatsapp');
     // سجل الأصناف كان داخل الإعدادات، فيبقى لمن يفتح الإعدادات
     if (view === 'products') return user.admin || user.views.includes('settings');
     return user.admin || user.views.includes(view);

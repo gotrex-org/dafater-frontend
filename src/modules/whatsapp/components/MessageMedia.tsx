@@ -29,7 +29,9 @@ function ImageViewer({ url, onClose }: { url: string; onClose: () => void }) {
   );
 }
 
-function ReadyMedia({ m }: { m: WhatsAppMessage }) {
+type MediaOf = Pick<WhatsAppMessage, 'id' | 'type' | 'text' | 'mediaMime' | 'mediaName'>;
+/** load: من أين يُطلب الملف، والافتراضي وارد واتساب. */
+export function ReadyMedia({ m, load }: { m: MediaOf; load?: (id: string) => Promise<Blob> }) {
   const mime = m.mediaMime ?? '';
   const kind = /^image\/(jpeg|png|webp|gif)/.test(mime) ? 'image' : /^audio\//.test(mime) ? 'audio' : /^video\//.test(mime) ? 'video' : 'file';
   const ref = useRef<HTMLDivElement>(null);
@@ -37,7 +39,7 @@ function ReadyMedia({ m }: { m: WhatsAppMessage }) {
   const [wanted, setWanted] = useState(false);
   const [zoom, setZoom] = useState(false);
   const [unplayable, setUnplayable] = useState(false);
-  const { url, isError, isFetching, refetch } = useMediaUrl(m.id, wanted);
+  const { url, isError, isFetching, refetch } = useMediaUrl(m.id, wanted, load);
 
   useEffect(() => {
     if (wanted || !ref.current || (kind !== 'image' && kind !== 'audio')) return;

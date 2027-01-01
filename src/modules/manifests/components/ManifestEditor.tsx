@@ -35,11 +35,13 @@ const SAVED_CLIENT = '__saved_client__';
 interface Props {
   onClose: () => void;
   onCreated: (m: Manifest) => void;
+  /** بعد حفظ كشف جديد مباشرة، قبل سؤال كشف السائقين */
+  onSaved?: (m: Manifest) => void;
   /** prefill (e.g. when starting a manifest from a just-saved invoice) */
   // invoiceId بيربط العربية بالفاتورة — من غيره العربية بتفضل كشف مستقل وماتظهرش
   // كتاب في الفاتورة (شوف ManifestTabs).
   // dealId نفس الفكرة لعملية بيع خارجي — الكشف بيتربط بواحد منهم بس.
-  initial?: { clientName?: string; items?: ManifestItem[]; note?: string; invoiceId?: string; dealId?: string };
+  initial?: { clientName?: string; items?: ManifestItem[]; note?: string; invoiceId?: string; dealId?: string; date?: string; vehicleNo?: string };
   /** when editing an existing manifest */
   manifest?: Manifest;
   /** ربط من تاب «الفاتورة»: المحرر يفتح والمستند مختار وأصنافه نازلة، ولا يُحفظ شيء قبل «حفظ التعديلات» */
@@ -48,7 +50,7 @@ interface Props {
   initialDraft?: StoredDraft<ManifestDraftState>;
 }
 
-export function ManifestEditor({ onClose, onCreated, initial, manifest, linkTo, initialDraft }: Props) {
+export function ManifestEditor({ onClose, onCreated, onSaved, initial, manifest, linkTo, initialDraft }: Props) {
   const isEdit = !!manifest;
   // قيم الفتح: المسودة، وإلا الكشف نفسه، وإلا كشف جديد (بما جاء من الفاتورة)
   const [d] = useState<ManifestDraftState | undefined>(() => initialDraft?.data ?? (manifest ? manifestToState(manifest) : undefined));
@@ -59,7 +61,7 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest, linkTo, 
 
   const [no, setNo] = useState(d?.no ?? '');
   const [noAuto, setNoAuto] = useState(d?.noAuto ?? true);
-  const [date, setDate] = useState(d?.date ?? todayISO());
+  const [date, setDate] = useState(d?.date ?? initial?.date ?? todayISO());
   const [clientName, setClientName] = useState(d?.clientName ?? initial?.clientName ?? '');
   // الفاتورة المرتبطة — منها بتظهر العربية كتاب جوّه الفاتورة.
   // المستند المربوط: فاتورة أو عملية بيع خارجي، بقيمة واحدة في الاختيار ('inv:uid' / 'deal:uid').
@@ -110,8 +112,8 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest, linkTo, 
   const [driverName, setDriverName] = useState(d?.driverName ?? '');
   const [driverNID, setDriverNID] = useState(d?.driverNID ?? '');
   const [driverPhone, setDriverPhone] = useState(d?.driverPhone ?? '');
-  const [vehL, setVehL] = useState(d?.vehL ?? ['', '', '']);
-  const [vehNumbers, setVehNumbers] = useState(d?.vehNumbers ?? '');
+  const [vehL, setVehL] = useState(d?.vehL ?? parsePlate(initial?.vehicleNo).letters);
+  const [vehNumbers, setVehNumbers] = useState(d?.vehNumbers ?? parsePlate(initial?.vehicleNo).numbers);
   // مسمّى العربية (عربية الزيتون / عربية ديدي) — بيتخزّن على الكشف والرحلة،
   // وبيظهر في بيان «عطلة عربية» على كشف حساب العميل
   const [vehicleLabel, setVehicleLabel] = useState(d?.vehicleLabel ?? '');
@@ -274,6 +276,7 @@ export function ManifestEditor({ onClose, onCreated, initial, manifest, linkTo, 
         {
           onSuccess: (m) => {
             draft.finish();
+            onSaved?.(m);
             if (!withCustoms) return setSaved(m);
             addCustoms.mutate(
               { manifestId: m.id, agentId: customsAgent, date, amount: Number(customsAmount), note: customsNote.trim() || undefined },

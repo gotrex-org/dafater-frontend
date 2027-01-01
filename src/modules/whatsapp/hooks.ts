@@ -28,9 +28,9 @@ export function useWhatsAppMessages(filters: MessageFilters) {
 }
 
 /** محتوى الملف كرابط داخل المتصفح. يُطلب مرة واحدة عند الحاجة. */
-export function useMediaUrl(id: string, enabled: boolean) {
+export function useMediaUrl(id: string, enabled: boolean, load: (id: string) => Promise<Blob> = whatsappApi.media) {
   const { data, isError, isFetching, refetch } = useQuery({
-    queryKey: ['whatsapp-media', id], queryFn: () => whatsappApi.media(id), enabled, staleTime: Infinity, gcTime: 5 * 60_000, retry: 1,
+    queryKey: ['whatsapp-media', id], queryFn: () => load(id), enabled, staleTime: Infinity, gcTime: 5 * 60_000, retry: 1,
   });
   const [url, setUrl] = useState<string>();
   useEffect(() => {

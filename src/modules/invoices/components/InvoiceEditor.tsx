@@ -46,11 +46,13 @@ interface Props {
   /** when editing an existing invoice */
   invoice?: Invoice;
   onUpdated?: () => void;
+  /** بعد حفظ فاتورة جديدة مباشرة */
+  onCreated?: (inv: Invoice) => void;
   /** إكمال مسودة محفوظة. مسودة تعديل يأتي معها `invoice` من السيرفر */
   initialDraft?: StoredDraft<InvoiceDraft>;
 }
 
-export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft }: Props) {
+export function InvoiceEditor({ kind, onClose, invoice, onUpdated, onCreated, initialDraft }: Props) {
   // قيم الفتح: المسودة، وإلا الفاتورة نفسها، وإلا فاتورة جديدة
   const [d] = useState<InvoiceDraftState | undefined>(() => initialDraft?.data.state ?? (invoice ? invoiceToState(invoice) : undefined));
   const editInvoiceId = invoice?.id;
@@ -376,7 +378,7 @@ export function InvoiceEditor({ kind, onClose, invoice, onUpdated, initialDraft 
         },
         // Purchase invoices never make a vehicle manifest — just close. Sales offer it,
         // except a pending one: it has no effect until it is posted.
-        { onSuccess: (inv) => { draft.finish(); if (kind === 'SALE' && !inv.pending) setSaved(inv); else onClose(); }, onError: (e: any) => setError(e.message) },
+        { onSuccess: (inv) => { draft.finish(); onCreated?.(inv); if (kind === 'SALE' && !inv.pending) setSaved(inv); else onClose(); }, onError: (e: any) => setError(e.message) },
       );
     }
   };

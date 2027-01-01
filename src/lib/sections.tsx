@@ -24,6 +24,7 @@ import { SettlementView } from '@/modules/settlement/components/SettlementView';
 import { NotificationsView } from '@/modules/notifications/components/NotificationsView';
 import { ClosingView } from '@/modules/treasury-closing/components/ClosingView';
 import { WhatsAppView } from '@/modules/whatsapp/components/WhatsAppView';
+import { WaGroupsView } from '@/modules/wa-groups/components/WaGroupsView';
 
 // Every app section. `nav` marks the ones shown in the top bar (in this order); `view` is
 // the permission key. `primaryOnly` restricts to the owner account. Sections stay mounted
@@ -41,6 +42,7 @@ export const SECTIONS: SectionDef[] = [
   { view: 'dash',         href: '/dashboard',    label: 'لوحة التحكم',       Component: DashboardView,  nav: true },
   { view: 'entry',        href: '/entry',        label: 'الإدخال اليومي',    Component: EntryForm,      nav: true },
   { view: 'whatsapp',     href: '/whatsapp',     label: 'وارد واتساب',       Component: WhatsAppView,   nav: true },
+  { view: 'wa-groups',    href: '/wa-groups',    label: 'جروبات واتساب',     Component: WaGroupsView,   nav: true },
   { view: 'invoices',     href: '/invoices',     label: 'الفواتير',          Component: InvoicesView,   nav: true },
   { view: 'deals',        href: '/deals',        label: 'البيع الخارجي',     Component: DealsView },
   { view: 'manifests',    href: '/manifests',    label: 'كشوفات العربيات',   Component: ManifestsView,  nav: true },

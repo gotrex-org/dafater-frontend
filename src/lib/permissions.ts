@@ -92,7 +92,7 @@ export const PERMISSIONS: PermGroup[] = [
     ],
   },
   { page: 'audit', label: 'سجل النشاط', actions: [] },
-  { page: 'whatsapp', label: 'وارد واتساب', actions: [], ownerOnly: true },
+  { page: 'whatsapp', label: 'واتساب (الوارد والجروبات)', actions: [], ownerOnly: true },
   {
     page: 'settlement', label: 'تصفية', actions: [
       { key: 'settlement.prices', label: 'إدخال وتعديل قوائم أسعار المورد (التصفية برأس المال)' },

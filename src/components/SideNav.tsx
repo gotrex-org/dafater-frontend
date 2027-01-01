@@ -12,6 +12,7 @@ const ICONS: Record<string, string> = {
   tasks: 'M9 4h6v3H9zM9 5H5v16h14V5h-4M8.5 14l2.5 2.5 4.5-5',
   entry: 'M4 20l1-5L16 4l4 4L9 19z',
   whatsapp: 'M4 20l1.3-4A8 8 0 1112 20a8 8 0 01-4-1zM9 10h6M9 13.5h4',
+  'wa-groups': 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 19a6 6 0 0112 0M16 5.5a3 3 0 010 5.5M18 14a6 6 0 013 5',
   invoices: 'M6 3h9l4 4v14H6zM9 11h7M9 15h7',
   ledger: 'M5 4h14v16H5zM9 4v16M12 9h4',
   settlement: 'M12 4v16M7 20h10M5 7h14M5 7l-2 6h4zM19 7l-2 6h4z',
@@ -32,7 +33,7 @@ const ICONS: Record<string, string> = {
 };
 
 const GROUPS: { title: string; views: string[] }[] = [
-  { title: '', views: ['dash', 'entry', 'whatsapp'] },
+  { title: '', views: ['dash', 'entry', 'whatsapp', 'wa-groups'] },
   { title: 'الحسابات', views: ['invoices', 'ledger', 'settlement'] },
   { title: 'النقل والشحن', views: ['manifests', 'driver-trips', 'clearance', 'contractors', 'shipping'] },
   { title: 'المخازن والخزنة', views: ['inventory', 'treasury', 'closing', 'products'] },
