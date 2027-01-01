@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { fmtDate, money } from '@/lib/format';
+import { useAuth } from '@/lib/auth';
 import { goTo } from '@/lib/push';
 import { useWindows } from '@/lib/windows';
 import { ENTITY } from '../../audit/components/AuditView';
@@ -12,10 +13,12 @@ import { ManifestPrint } from '../../manifests/components/ManifestPrint';
 import { LedgerDetailById } from '../../parties/components/LedgerView';
 import { showSettlement } from '../../settlement/components/SettlementView';
 import type { DailyTasks } from '../api';
+import { openDailyTasks } from '../open';
+import { FreightFix, InvoiceFix, ManifestFix } from './TaskFix';
 
 const SHOWN = 5;
 
-interface Row { id: string; title: string; detail: ReactNode; side?: ReactNode; open: () => void }
+interface Row { id: string; title: string; detail: ReactNode; side?: ReactNode; open: () => void; fixes?: { label: string; run: () => void }[] }
 
 function Section({ title, rows }: { title: string; rows: Row[] }) {
   const [all, setAll] = useState(false);
@@ -24,10 +27,17 @@ function Section({ title, rows }: { title: string; rows: Row[] }) {
     <section className="task-section">
       <h3>{title} <span className="task-count">{rows.length}</span></h3>
       {(all ? rows : rows.slice(0, SHOWN)).map((r) => (
-        <button key={r.id} type="button" className="task-row" onClick={r.open}>
-          <span><b>{r.title}</b><small>{r.detail}</small></span>
-          {r.side && <span className="task-side">{r.side}</span>}
-        </button>
+        <div key={r.id} className="task-line">
+          <button type="button" className="task-row" onClick={r.open}>
+            <span><b>{r.title}</b><small>{r.detail}</small></span>
+            {r.side && <span className="task-side">{r.side}</span>}
+          </button>
+          {!!r.fixes?.length && (
+            <div className="task-fixes">
+              {r.fixes.map((f) => <button key={f.label} type="button" className="btn btn-ghost btn-sm" aria-label={`${f.label}: ${r.title}`} onClick={f.run}>{f.label}</button>)}
+            </div>
+          )}
+        </div>
       ))}
       {rows.length > SHOWN && (
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAll((v) => !v)}>
@@ -38,12 +48,18 @@ function Section({ title, rows }: { title: string; rows: Row[] }) {
   );
 }
 
-/** أقسام المهام المعلقة. الضغط على السطر يغلق اللوحة ويفتح المستند. */
+/** أقسام المهام المعلقة. الضغط على السطر يغلق اللوحة ويفتح المستند، وأزراره تفتح الإصلاح مباشرة ثم ترجع للقائمة. */
 export function TaskSections({ tasks, onOpened }: { tasks: DailyTasks; onOpened: () => void }) {
   const { open } = useWindows();
+  const { can } = useAuth();
   const show = (id: string, title: string, render: (close: () => void) => ReactNode) => () => {
     onOpened();
     open({ id, title, closeOnOutside: true, render });
+  };
+
+  const fix = (id: string, title: string, render: (close: () => void, done: () => void) => ReactNode) => () => {
+    onOpened();
+    open({ id, title, render: (close) => render(close, () => { close(); openDailyTasks(); }) });
   };
 
   const openApproval = (a: NonNullable<DailyTasks['approvals']>[number]) => {
@@ -63,6 +79,10 @@ export function TaskSections({ tasks, onOpened }: { tasks: DailyTasks; onOpened:
         rows={(tasks.manifests ?? []).map((m) => ({
           id: m.id, title: `كشف رقم ${m.no}: ${m.clientName}`, detail: <>{fmtDate(m.date)}{m.vehicle && ` · ${m.vehicle}`}</>,
           open: show(`manifest:${m.id}`, `كشف عربية رقم ${m.no}`, (close) => <ManifestPrint id={m.id} onClose={close} />),
+          fixes: can('manifests.edit') ? [
+            { label: 'تسجيل الناولون', run: fix(`task-freight:${m.id}`, `ناولون كشف رقم ${m.no}`, (_close, done) => <FreightFix id={m.id} onDone={done} />) },
+            { label: 'تعديل الكشف', run: fix(`manifest-edit:${m.id}`, `تعديل كشف رقم ${m.no}`, (close, done) => <ManifestFix id={m.id} onClose={close} onDone={done} />) },
+          ] : [],
         }))}
       />
       <Section
@@ -70,6 +90,9 @@ export function TaskSections({ tasks, onOpened }: { tasks: DailyTasks; onOpened:
         rows={(tasks.pendingInvoices ?? []).map((i) => ({
           id: i.id, title: `فاتورة رقم ${i.no}: ${i.partyName}`, detail: fmtDate(i.date),
           open: show(`invoice-view:${i.id}`, `فاتورة بيع رقم ${i.no}`, (close) => <InvoiceDetailById uid={i.id} onBack={close} />),
+          fixes: can('invoices.edit') ? [
+            { label: 'تعديل الفاتورة', run: fix(`invoice:${i.id}`, `تعديل فاتورة بيع رقم ${i.no}`, (close, done) => <InvoiceFix id={i.id} onClose={close} onDone={done} />) },
+          ] : [],
         }))}
       />
       <Section

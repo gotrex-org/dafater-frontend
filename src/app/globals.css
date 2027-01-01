@@ -1285,6 +1285,10 @@ header.appbar .userbox .ntf-panel b { color: var(--ink); }
 .task-row:hover, .task-row:focus-visible { border-color: var(--accent); background: var(--accent-soft); }
 .task-row b, .draft-row b { display: block; font-size: 14px; }
 .task-row small, .draft-row small { color: var(--ink-soft); font-size: 12.5px; }
+.task-line { display: flex; align-items: center; gap: 8px; width: 100%; }
+.task-line .task-row { flex: 1; min-width: 0; }
+.task-fixes { display: flex; gap: 6px; flex-shrink: 0; }
+@media (max-width: 640px) { .task-line { flex-direction: column; align-items: stretch; gap: 6px; } .task-fixes .btn { flex: 1; min-height: 40px; } }
 .task-side { font-weight: 700; font-size: 15px; white-space: nowrap; color: var(--debit); }
 .draft-row { width: 100%; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; margin-top: 6px; }
 .draft-row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
