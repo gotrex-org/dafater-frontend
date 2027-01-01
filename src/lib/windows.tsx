@@ -229,6 +229,10 @@ export function WindowsProvider({ children }: { children: ReactNode }) {
   // تاب واحد ظاهر قدامك مش محتاج شريط — الشريط بيبان أول ما يبقى فيه أكتر من نافذة
   // أو نافذة واحدة مصغّرة مستنياك.
   const showTabs = tabs.length > 1 || tabs.some((t) => !t.active);
+  // على الموبايل الشريط صف واحد: التاب المفتوح يبقى ظاهراً
+  const dock = useRef<HTMLDivElement>(null);
+  const activeTab = tabs.find((t) => t.active)?.id;
+  useEffect(() => { dock.current?.querySelector('.is-active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }, [activeTab, showTabs]);
 
   return (
     <Ctx.Provider value={{
@@ -271,7 +275,7 @@ export function WindowsProvider({ children }: { children: ReactNode }) {
 
       {/* Tab strip — every open window, foreground or not, until you close it */}
       {showTabs && (
-        <div className="draft-dock">
+        <div className="draft-dock" ref={dock}>
           {tabs.map((t) => (
             <div key={t.id} className={t.active ? 'draft-chip is-active' : 'draft-chip'} title={t.label}>
               <button className="draft-chip-open" onClick={t.onOpen}>

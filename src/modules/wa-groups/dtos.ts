@@ -9,7 +9,7 @@ export interface LinkStatus {
 
 export interface WaGroup {
   id: string; name: string; status: 'SEARCHING' | 'FOUND' | 'NOT_FOUND' | 'NOT_GROUP'; similar: string[]; readAt: string | null; warehouse: { id: string; name: string } | null; instructions: string;
-  recordIn: RecordType; recordOut: RecordType; review: number; digest: { day: string; text: string } | null;
+  recordIn: RecordType; recordOut: RecordType; review: number; messages: number; lastAt: string | null; digest: { day: string; text: string } | null;
 }
 
 export interface WaMovement {

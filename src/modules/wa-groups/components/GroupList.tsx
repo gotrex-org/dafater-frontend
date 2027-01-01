@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useAuth } from '@/lib/auth';
+import { cairoTime, shortDay } from '../../whatsapp/format';
 import { waGroupsApi } from '../api';
 import type { WaGroup } from '../dtos';
 import { useWaAction } from '../hooks';
@@ -52,6 +53,7 @@ export function GroupList({ groups, linked, busy, current, onOpen }: { groups: W
         <button key={g.id} className="card wg-group" aria-current={g.id === current} onClick={() => onOpen(g.id)}>
           <span className="wg-link-head"><b>{g.name}</b>{g.review ? <span className="wg-review">{g.review} تحتاج مراجعة</span> : g.status === 'FOUND' && <span className="pill">تم العثور عليه</span>}</span>
           <span className="muted">{g.status === 'SEARCHING' ? (!linked ? 'سيتم البحث عنه بعد الربط' : busy ? 'جاري البحث عنه في واتساب…' : 'سيتم البحث عنه في التحديث القادم') : g.warehouse?.name ?? 'لم يُحدد المخزن'}</span>
+          {g.status === 'FOUND' && <span className="muted">{g.messages && g.lastAt ? `عدد الرسائل: ${g.messages}، آخرها ${shortDay(g.lastAt)} ${cairoTime(g.lastAt)}` : 'لا توجد رسائل بعد'}</span>}
           {g.digest && <span className="wg-digest">{g.digest.text}</span>}
         </button>
       )))}
